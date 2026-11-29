@@ -14,6 +14,17 @@ export async function signIn(username, password) {
   if (error) throw error;
   return data.user;
 }
+/* Which sign-in providers the Supabase project has switched on (public endpoint). The Google button only shows when it is on. */
+export async function providers() {
+  const base = import.meta.env.VITE_SUPABASE_URL, key = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+  const r = await fetch(`${base}/auth/v1/settings`, { headers: { apikey: key } });
+  return r.ok ? (await r.json()).external || {} : {};
+}
+/* Sends the browser to Google, which sends it back here signed in. A new Google user then lands on company setup. */
+export async function signInWithGoogle() {
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } } });
+  if (error) throw error;
+}
 export async function signOut() {
   try { await supabase.auth.signOut(); } catch (e) { /* offline: the local session is cleared anyway */ }
 }
