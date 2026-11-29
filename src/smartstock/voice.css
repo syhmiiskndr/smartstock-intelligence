@@ -724,4 +724,5 @@
 #ss-root .lg-sep::before,#ss-root .lg-sep::after{content:"";flex:1;height:1px;background:rgba(255,255,255,.16)}
 #ss-root .lg-ggl{height:48px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:600 15px var(--font);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background .2s,transform .15s}
 #ss-root .lg-ggl:hover{background:rgba(255,255,255,.12)}#ss-root .lg-ggl:active{transform:scale(.98)}
+#ss-root .lg-social{display:grid;gap:10px}
 #ss-root .lg-ggl:disabled{opacity:.6;pointer-events:none}

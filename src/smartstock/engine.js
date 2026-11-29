@@ -995,8 +995,11 @@ export function mountVoiceApp(host, opts = {}) {
   track(document,'click',e=>{if(e.target.closest('button')){try{navigator.vibrate&&navigator.vibrate(6)}catch(x){}}},true);
 
   /* "Continue with Google": shown only once the Supabase project has the Google provider switched on */
-  const googleBtn=()=>S.googleOn?`<div class="lg-sep"><span>${L('or','atau')}</span></div><button class="lg-ggl" type="button" data-google="1"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.3 0 11.7-2.1 15.6-5.7l-7.6-5.9c-2.1 1.4-4.8 2.3-8 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>${L('Continue with Google','Teruskan dengan Google')}</span></button>`:'';
+  const apple=`<button class="lg-ggl" type="button" data-apple="1"><svg width="18" height="18" viewBox="0 0 384 512" aria-hidden="true" fill="currentColor"><path d="M318.7 268.7c-.2-36.7 16.4-64.4 50-84.8-18.8-26.9-47.2-41.7-84.7-44.6-35.5-2.8-74.3 20.7-88.5 20.7-15 0-49.4-19.7-76.4-19.7C63.3 141.2 4 184.8 4 273.5q0 39.3 14.4 81.2c12.8 36.7 59 126.7 107.2 125.2 25.2-.6 43-17.9 75.8-17.9 31.8 0 48.3 17.9 76.4 17.9 48.6-.7 90.4-82.5 102.6-119.3-65.2-30.7-61.7-90-61.7-91.9zm-56.6-164.2c27.3-32.4 24.8-61.9 24-72.5-24.1 1.4-52 16.4-67.9 34.9-17.5 19.8-27.8 44.3-25.6 71.9 26.1 2 49.9-11.4 69.5-34.3z"/></svg><span>${L('Continue with Apple','Teruskan dengan Apple')}</span></button>`;
+  const socialBtns=()=>(S.googleOn||S.appleOn)?`<div class="lg-sep"><span>${L('or','atau')}</span></div><div class="lg-social">${S.googleOn?`<button class="lg-ggl" type="button" data-google="1"><svg width="18" height="18" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7c-.5-1.4-.8-3-.8-4.7s.3-3.2.8-4.7l-7.9-6.1C.9 16.4 0 20.1 0 24s.9 7.6 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.3 0 11.7-2.1 15.6-5.7l-7.6-5.9c-2.1 1.4-4.8 2.3-8 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg><span>${L('Continue with Google','Teruskan dengan Google')}</span></button>`:''}${S.appleOn?apple:''}</div>`:'';
   track(document,'click',e=>{
+   const a=e.target.closest('#login [data-apple]');
+   if(a){a.disabled=true;DB.signInWithApple().catch(x=>{a.disabled=false;const m=$('#lg-err');if(m)m.textContent=L('Could not start Apple sign-in: ','Tidak dapat mulakan log masuk Apple: ')+String(x&&x.message||x)});return}
    const b=e.target.closest('#login [data-google]');if(!b)return;
    b.disabled=true;DB.signInWithGoogle().catch(x=>{b.disabled=false;const m=$('#lg-err');if(m)m.textContent=L('Could not start Google sign-in: ','Tidak dapat mulakan log masuk Google: ')+String(x&&x.message||x)});
   });
@@ -1013,7 +1016,7 @@ export function mountVoiceApp(host, opts = {}) {
      <label class="lg-f"><span>${L('Password','Kata laluan')}</span><div class="lg-pw"><input id="lg-pass" name="password" type="password" autocomplete="current-password" enterkeyhint="go"><button type="button" class="lg-eye" data-lpw="1" aria-pressed="false">${L('Show','Tunjuk')}</button></div></label>
      <p class="lg-err" id="lg-err" role="alert"></p>
      <button class="lg-go" type="submit">${L('Sign in','Log masuk')}</button>
-     ${googleBtn()}
+     ${socialBtns()}
      ${DB.dataReady?`<button class="lg-link" type="button" data-auth="register">${L('New company? Create an account','Syarikat baru? Cipta akaun')}</button>`:`<p class="lg-err" role="alert">${L('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_PUBLISHABLE_KEY, then rebuild.','Supabase belum dikonfigurasi. Tetapkan VITE_SUPABASE_URL dan VITE_SUPABASE_PUBLISHABLE_KEY, kemudian bina semula.')}</p>`}
      ${S.authMsg?`<p class="lg-hint" role="status">${esc(S.authMsg)}</p>`:''}
     </form>
@@ -1055,7 +1058,7 @@ export function mountVoiceApp(host, opts = {}) {
         :f('su-code',L('Invite code','Kod jemputan'),'text','A1B2C3D4'))+f('su-name',L('Your name','Nama anda'),'text','');
    $('#login').innerHTML=`<form class="lg-card" id="${setup?'su-form':'rg-form'}" novalidate>${body}<p class="lg-err" id="lg-err" role="alert"></p>
      <button class="lg-go" type="submit">${setup?(tab==='create'?L('Create company','Cipta syarikat'):L('Join company','Sertai syarikat')):L('Continue','Teruskan')}</button>
-     ${setup?'':googleBtn()}
+     ${setup?'':socialBtns()}
      <button class="lg-link" type="button" data-auth="${setup?'out':'login'}">${setup?L('Sign out','Log keluar'):L('Back to sign in','Kembali ke log masuk')}</button></form>
     <div class="lg-foot"><button class="tbtn" data-llang="1">${ic('mic',16)}<span>${S.lang==='ms'?'Bahasa Melayu':'English'}</span></button></div>`;
    setTimeout(()=>{const i=$('#login input');if(i)i.focus({preventScroll:true})},60);
@@ -1154,7 +1157,7 @@ export function mountVoiceApp(host, opts = {}) {
    const q=new URLSearchParams(location.hash.replace(/^#/,'')+'&'+location.search.replace(/^\?/,'')),oe=q.get('error_description');
    if(oe){S.authMsg=L('Sign-in was not completed: ','Log masuk tidak selesai: ')+oe.replace(/\+/g,' ');history.replaceState(null,'',location.pathname)}
    if(/[?&]new=1/.test(location.search)&&!S.user){S.authMode='register';renderLogin()}
-   DB.providers().then(p=>{S.googleOn=!!p.google;if(!S.user)renderLogin()}).catch(()=>{});
+   DB.providers().then(p=>{S.googleOn=!!p.google;S.appleOn=!!p.apple;if(!S.user)renderLogin()}).catch(()=>{});
   }
   if(DB.dataReady&&!S.user)DB.currentUser().then(u=>u&&!S.user?DB.loadAll().then(d=>{if(S.user)return;applyData(d);enter(d.me.role)}):0).catch(e=>{if(e&&e.code==='NO_COMPANY'&&!S.user){S.authMode='setup';S.setupTab='create';renderLogin()}});
 

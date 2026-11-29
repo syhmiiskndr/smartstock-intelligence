@@ -25,6 +25,11 @@ export async function signInWithGoogle() {
   const { error } = await supabase.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: window.location.origin, queryParams: { prompt: 'select_account' } } });
   if (error) throw error;
 }
+/* Same flow for Apple. Apple may hide the user's email behind a relay address; Supabase handles that. */
+export async function signInWithApple() {
+  const { error } = await supabase.auth.signInWithOAuth({ provider: 'apple', options: { redirectTo: window.location.origin } });
+  if (error) throw error;
+}
 export async function signOut() {
   try { await supabase.auth.signOut(); } catch (e) { /* offline: the local session is cleared anyway */ }
 }
