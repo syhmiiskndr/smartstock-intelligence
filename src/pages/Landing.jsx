@@ -10,6 +10,10 @@ export const title = 'SmartStock Intelligence: know what to order before you run
 const T = {
   en: {
     features: 'How it works', start: 'Get started', navFaq: 'Questions', signin: 'Sign in', create: 'Create your company',
+    createShort: 'Start free',
+    lvd: ['SmartStock only shows what to order. You decide everything.', 'SmartStock prepares the purchase order. You approve it with one tap.', 'SmartStock places small orders itself, inside your limits, and tells you.'],
+    resp: ['Recorded: fuji apple, 2 kg used. Stock left: 18 kg.', 'Recorded: banana, 2 kg waste. Reason asked: expired?', 'Fuji apple runs out in about 7.5 days. Draft order ready.', '2 items low: Sunkist orange (2 days) and Banana (out).', 'Recorded: fuji apple, 20 kg received. Batch expiry asked.', 'Open the camera and photograph a few fruit. A worker confirms.'],
+    tapHint: 'Tap a phrase to see the reply',
     badge: 'For food shops and grocers',
     h1a: 'Order before', h1b: 'you run out.',
     sub: 'SmartStock tracks your stock, forecasts what will run out or spoil, and drafts the purchase orders. Your team updates it by voice.',
@@ -60,6 +64,10 @@ const T = {
   },
   ms: {
     features: 'Cara ia berfungsi', start: 'Mula guna', navFaq: 'Soalan', signin: 'Log masuk', create: 'Cipta syarikat anda',
+    createShort: 'Mula percuma',
+    lvd: ['SmartStock hanya tunjuk apa yang perlu dipesan. Anda tentukan semuanya.', 'SmartStock sediakan pesanan pembelian. Anda lulus dengan satu ketikan.', 'SmartStock buat pesanan kecil sendiri, dalam had anda, dan memberitahu anda.'],
+    resp: ['Direkod: epal fuji, 2 kg digunakan. Baki: 18 kg.', 'Direkod: pisang, 2 kg sisa. Sebab ditanya: luput?', 'Epal fuji habis dalam lebih kurang 7.5 hari. Draf pesanan sedia.', '2 item rendah: Oren Sunkist (2 hari) dan Pisang (habis).', 'Direkod: epal fuji, 20 kg diterima. Tarikh luput kelompok ditanya.', 'Buka kamera dan ambil gambar beberapa buah. Pekerja mengesahkan.'],
+    tapHint: 'Ketik satu frasa untuk lihat jawapan',
     badge: 'Untuk kedai makanan dan runcit',
     h1a: 'Pesan sebelum', h1b: 'stok habis.',
     sub: 'SmartStock jejak stok anda, ramal apa yang akan habis atau rosak, dan sediakan draf pesanan pembelian. Pasukan anda kemas kini dengan suara.',
@@ -152,6 +160,9 @@ export default function Landing() {
     return (navigator.language || '').toLowerCase().startsWith('ms') ? 'ms' : 'en';
   });
   const t = T[lang];
+  const [lv, setLv] = useState(2);
+  const [sel, setSel] = useState(0);
+  const [navHide, setNavHide] = useState(false);
 
   /* Signed-in people go straight to the app. A failed Google sign-in is shown on the login page. */
   useEffect(() => {
@@ -180,12 +191,27 @@ export default function Landing() {
     return () => io.disconnect();
   }, [ready]);
 
+  /* The bar slides away while you read down and returns as soon as you scroll up. */
+  useEffect(() => {
+    let last = window.scrollY; let tick = false;
+    const on = () => {
+      if (tick) return; tick = true;
+      requestAnimationFrame(() => {
+        const y = window.scrollY;
+        if (Math.abs(y - last) > 8) { setNavHide(y > last && y > 120); last = y; }
+        tick = false;
+      });
+    };
+    window.addEventListener('scroll', on, { passive: true });
+    return () => window.removeEventListener('scroll', on);
+  }, []);
+
   const go = (id) => (e) => { e.preventDefault(); document.getElementById(id)?.scrollIntoView({ behavior: reduced() ? 'auto' : 'smooth', block: 'start' }); };
 
   if (!ready) return <div className="lp" />;
   return (
     <div className="lp" ref={root}>
-      <header className="lp-nav">
+      <header className={`lp-nav${navHide ? ' is-hidden' : ''}`}>
         <div className="lp-navbar">
           <Link to="/" className="lp-brand" aria-label="SmartStock"><Ring /><span>SmartStock</span></Link>
           <nav className="lp-links" aria-label="Sections">
@@ -196,7 +222,7 @@ export default function Landing() {
           <div className="lp-nav-r">
             <button className="lp-lang" type="button" onClick={() => setLang(lang === 'en' ? 'ms' : 'en')} aria-label={lang === 'en' ? 'Tukar ke Bahasa Melayu' : 'Switch to English'}>{lang === 'en' ? 'BM' : 'EN'}</button>
             <Link to="/login" className="lp-signin">{t.signin}</Link>
-            <Link to="/login?new=1" className="lp-btn" data-new="1">{t.create}</Link>
+            <Link to="/login?new=1" className="lp-btn" data-new="1"><span className="lp-full">{t.create}</span><span className="lp-short">{t.createShort}</span></Link>
           </div>
         </div>
       </header>
@@ -233,8 +259,8 @@ export default function Landing() {
               </article>
               <article className="lp-card rv" style={{ '--i': 2 }}>
                 <h3>{t.b3h}</h3><p>{t.b3p}</p>
-                <div className="lp-seg" role="img" aria-label={t.lv.join(', ')}>{t.lv.map((x, i) => <span key={x} className={i === 2 ? 'on' : ''}>{x}</span>)}</div>
-                <small className="lp-limit">{t.lvl}</small>
+                <div className="lp-seg" role="radiogroup" aria-label={t.b3h}>{t.lv.map((x, i) => <button key={x} type="button" role="radio" aria-checked={lv === i} className={lv === i ? 'on' : ''} onClick={() => setLv(i)}>{x}</button>)}</div>
+                <small className="lp-limit" aria-live="polite">{t.lvd[lv]}{lv === 2 ? ' ' + t.lvl + '.' : ''}</small>
               </article>
               <article className="lp-card lp-wide rv" style={{ '--i': 3 }}>
                 <div><h3>{t.b4h}</h3><p>{t.b4p}</p></div>
@@ -252,11 +278,12 @@ export default function Landing() {
         {/* 3. voice: phone with floating commands */}
         <section className="lp-dark lp-dark2 lp-stack">
           <div className="lp-inner lp-voice">
-            <div className="lp-pills lp-pills-l">{t.say.slice(0, 3).map((s, i) => (<span key={s} className="lp-pill rv" style={{ '--i': i }}>{s}<i><Arrow /></i></span>))}</div>
+            <div className="lp-pills lp-pills-l">{t.say.slice(0, 3).map((x, i) => (<button type="button" key={x} className={`lp-pill rv${sel === i ? ' on' : ''}`} style={{ '--i': i }} onClick={() => setSel(i)} aria-pressed={sel === i}>{x}<i><Arrow /></i></button>))}</div>
             <div className="lp-voice-c rv"><Phone src="/landing/phone.webp" alt={t.phoneAlt} w={780} h={1270} /></div>
-            <div className="lp-pills lp-pills-r">{t.say.slice(3).map((s, i) => (<span key={s} className="lp-pill rv" style={{ '--i': i + 3 }}>{s}<i><Arrow /></i></span>))}</div>
+            <div className="lp-pills lp-pills-r">{t.say.slice(3).map((x, i) => (<button type="button" key={x} className={`lp-pill rv${sel === i + 3 ? ' on' : ''}`} style={{ '--i': i + 3 }} onClick={() => setSel(i + 3)} aria-pressed={sel === i + 3}>{x}<i><Arrow /></i></button>))}</div>
           </div>
           <div className="lp-inner lp-center lp-voice-t rv">
+            <div className="lp-reply" aria-live="polite"><small>{t.tapHint}</small><p key={sel}><b>{t.say[sel]}</b><span>{t.resp[sel]}</span></p></div>
             <h2 className="lp-h2">{t.voiceH}</h2>
             <p className="lp-lead">{t.voiceP}</p>
           </div>
