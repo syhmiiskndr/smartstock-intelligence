@@ -4,7 +4,7 @@ import { mountVoiceApp } from './engine';
 
 // Scene name -> route. A page file for each route lives in src/pages (Home.jsx, Stock.jsx, ...).
 export const VOICE_ROUTES = {
-  home: '/',
+  home: '/app',
   analytics: '/analytics',
   stock: '/stock',
   cost: '/cost',

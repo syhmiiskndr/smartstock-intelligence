@@ -1153,6 +1153,7 @@ export function mountVoiceApp(host, opts = {}) {
   if(DB.dataReady){
    const q=new URLSearchParams(location.hash.replace(/^#/,'')+'&'+location.search.replace(/^\?/,'')),oe=q.get('error_description');
    if(oe){S.authMsg=L('Sign-in was not completed: ','Log masuk tidak selesai: ')+oe.replace(/\+/g,' ');history.replaceState(null,'',location.pathname)}
+   if(/[?&]new=1/.test(location.search)&&!S.user){S.authMode='register';renderLogin()}
    DB.providers().then(p=>{S.googleOn=!!p.google;if(!S.user)renderLogin()}).catch(()=>{});
   }
   if(DB.dataReady&&!S.user)DB.currentUser().then(u=>u&&!S.user?DB.loadAll().then(d=>{if(S.user)return;applyData(d);enter(d.me.role)}):0).catch(e=>{if(e&&e.code==='NO_COMPANY'&&!S.user){S.authMode='setup';S.setupTab='create';renderLogin()}});
