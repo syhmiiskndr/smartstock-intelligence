@@ -2,6 +2,7 @@
  * Shared by every /voice/* page. Scenes live in ./scenes/*.js (one file per page).
  * mountVoiceApp() builds the UI once; pages call show(scene) to switch. */
 import './voice.css';
+import './skin.css';
 import MARKUP from './markup.js';
 import * as DB from './data.js';
 import { aiConfigured, inspectPhoto, toScanResult } from './aiClient.js';

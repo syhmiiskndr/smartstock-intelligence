@@ -1,0 +1,79 @@
+/* App skin: the landing page palette (cream, charcoal, lime) on top of voice.css.
+   Imported after voice.css so it only overrides. To go back to the previous look, delete the import of this file in engine.js. */
+
+#ss-root{
+  --bg:#FAF7F1; --surface:#FFFFFF; --surface-2:rgba(22,22,22,.06); --ink:#161616; --ink-2:#6B6A64; --line:#E6E2D8;
+  --accent:#161616; --accent-ink:#FFFFFF; --accent-soft:rgba(22,22,22,.08); --lime:#DDF35B;
+  --ok:#1F7A45; --ok-soft:rgba(47,165,102,.16); --warn:#A64B00; --warn-soft:rgba(242,140,20,.18); --bad:#C8321F; --bad-soft:rgba(226,69,47,.13);
+  --r-stock:#161616; --r-fresh:#2FA566; --r-cover:#F28C14; --r-crit:#E2452F;
+  --glass:#FFFFFF; --glass-edge:#E6E2D8; --spec:transparent; --seg-thumb:#FFFFFF;
+  --shadow:0 1px 2px rgba(22,22,22,.04),0 8px 24px rgba(22,22,22,.05); --shadow-lg:0 2px 4px rgba(22,22,22,.05),0 18px 44px rgba(22,22,22,.09);
+  --wall1:transparent; --wall2:transparent; --wall3:transparent;
+}
+@media (prefers-color-scheme: dark){#ss-root:not([data-theme="light"]){
+  --bg:#2B2B2A; --surface:#353534; --surface-2:rgba(255,255,255,.08); --ink:#F5F3EC; --ink-2:#AAA9A1; --line:rgba(255,255,255,.12);
+  --accent:#DDF35B; --accent-ink:#161616; --accent-soft:rgba(221,243,91,.16);
+  --ok:#5BD18A; --ok-soft:rgba(91,209,138,.18); --warn:#F5A94A; --warn-soft:rgba(245,169,74,.2); --bad:#FF7A66; --bad-soft:rgba(255,122,102,.2);
+  --r-stock:#F5F3EC; --r-fresh:#5BD18A; --r-cover:#F5A94A; --r-crit:#FF7A66;
+  --glass:#353534; --glass-edge:rgba(255,255,255,.1); --seg-thumb:#4A4A48;
+  --shadow:0 1px 2px rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.25); --shadow-lg:0 2px 4px rgba(0,0,0,.25),0 18px 44px rgba(0,0,0,.35);
+}}
+#ss-root[data-theme="dark"]{
+  --bg:#2B2B2A; --surface:#353534; --surface-2:rgba(255,255,255,.08); --ink:#F5F3EC; --ink-2:#AAA9A1; --line:rgba(255,255,255,.12);
+  --accent:#DDF35B; --accent-ink:#161616; --accent-soft:rgba(221,243,91,.16);
+  --ok:#5BD18A; --ok-soft:rgba(91,209,138,.18); --warn:#F5A94A; --warn-soft:rgba(245,169,74,.2); --bad:#FF7A66; --bad-soft:rgba(255,122,102,.2);
+  --r-stock:#F5F3EC; --r-fresh:#5BD18A; --r-cover:#F5A94A; --r-crit:#FF7A66;
+  --glass:#353534; --glass-edge:rgba(255,255,255,.1); --seg-thumb:#4A4A48;
+  --shadow:0 1px 2px rgba(0,0,0,.2),0 8px 24px rgba(0,0,0,.25); --shadow-lg:0 2px 4px rgba(0,0,0,.25),0 18px 44px rgba(0,0,0,.35);
+}
+
+/* flat surfaces instead of frosted glass and a coloured wallpaper */
+#ss-root{background-image:none}
+#ss-root .glass,#ss-root .w,#ss-root .rg,#ss-root .tile,#ss-root .po,#ss-root .rcard,#ss-root .lvl,#ss-root .sup,#ss-root .result,#ss-root .task,
+#ss-root .tbtn,#ss-root #drawer,#ss-root .pl-hero,#ss-root #dock,#ss-root .dock{-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
+#ss-root .w::before,#ss-root .rg::before,#ss-root .tile::before,#ss-root .rcard::before,#ss-root .po::before,#ss-root .sup::before{display:none}
+#ss-root :focus-visible{outline-color:color-mix(in srgb,var(--ink) 45%,transparent)}
+
+/* buttons, avatar */
+#ss-root .avatar{background:var(--accent);color:var(--accent-ink);box-shadow:none}
+#ss-root .btn.ok{background:#1F7A45;color:#fff}
+#ss-root .btn.primary,#ss-root .tbtn[aria-pressed=true]{background:var(--accent);color:var(--accent-ink)}
+
+/* dock: one colour, lime when active, in place of the rainbow of icons */
+#ss-root .dk{background:var(--ink)!important;color:var(--bg)!important;box-shadow:none}
+#ss-root .dk.on{background:var(--lime)!important;color:#161616!important}
+#ss-root .dk::after{background:var(--ink);color:var(--bg)}
+#ss-root .dk.on::before{background:var(--ink)}
+#ss-root .dk u{background:var(--r-crit);box-shadow:0 0 0 2px var(--bg)}
+
+/* voice orb: ink and lime ring */
+#ss-root #orb{box-shadow:0 4px 14px rgba(22,22,22,.25),inset 0 0 0 1px rgba(255,255,255,.3)}
+#ss-root #orb .spin{background:conic-gradient(from 0deg,#161616,#4a4a48,#DDF35B,#161616)}
+#ss-root #orb::before{background:var(--bg);inset:7px}
+#ss-root #orb::after{border-color:rgba(221,243,91,.9)}
+#ss-root #island .isl-wave i{background:var(--lime)}
+#ss-root #island[data-state=processing] .dot{background:var(--lime)}
+
+/* bars and charts */
+#ss-root .lvbar i{background:var(--r-stock)}
+#ss-root .lvbar.warn i{background:var(--r-cover)}
+#ss-root .lvbar.bad i{background:var(--r-crit)}
+#ss-root .pl-gain{background:repeating-linear-gradient(135deg,rgba(22,22,22,.55) 0 6px,rgba(22,22,22,.2) 6px 12px)}
+
+/* sign-in: follows the light or dark scheme like the rest of the app */
+#ss-root #login{background:var(--bg);color:var(--ink)}
+#ss-root #login::before,#ss-root #login::after{display:none}
+#ss-root .lg-card{background:var(--surface);border:1px solid var(--line);-webkit-backdrop-filter:none;backdrop-filter:none;box-shadow:var(--shadow-lg);border-radius:28px}
+#ss-root .lg-av{background:var(--surface-2);box-shadow:none}
+#ss-root .lg-f input{border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+#ss-root .lg-f input:focus{border-color:var(--ink);background:var(--bg);box-shadow:0 0 0 4px color-mix(in srgb,var(--lime) 70%,transparent)}
+#ss-root .lg-eye{background:var(--surface-2);color:var(--ink)}
+#ss-root .lg-err{color:var(--bad)}
+#ss-root .lg-go{background:var(--accent);color:var(--accent-ink);border-radius:999px;box-shadow:none}
+#ss-root .lg-ggl{border:1px solid var(--line);background:transparent;color:var(--ink);border-radius:999px}
+#ss-root .lg-ggl:hover{background:var(--surface-2)}
+#ss-root .lg-sep span{color:var(--ink-2)}
+#ss-root .lg-foot .tbtn{color:var(--ink);border-color:var(--line);background:var(--surface)}
+#ss-root .lg-u{color:var(--ink)}
+#ss-root .lg-link{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+#ss-root .lg-tab[aria-pressed="true"]{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
