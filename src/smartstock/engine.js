@@ -5,7 +5,6 @@ import './voice.css';
 import './skin.css';
 import MARKUP from './markup.js';
 import * as DB from './data.js';
-import { understand } from './llmClient.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl, inspectPhoto, toScanResult } from './aiClient.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
@@ -469,10 +468,8 @@ export function mountVoiceApp(host, opts = {}) {
   const FSYN=[['apple','epal'],['orange','oren'],['banana','pisang'],['watermelon','tembikai'],['papaya','betik'],['mango','mangga'],['grapes','anggur'],['grape','anggur'],['strawberry','strawberi'],['strawberries','strawberi'],['pineapple','nanas'],['guava','jambu']];
   const findItem=t=>{
    for(const [w,key] of FSYN)if(new RegExp('\\b'+w+'s?\\b').test(t)){const p=P.find(x=>norm(x.name).split(' ').includes(key));if(p)return p.id}
-   // any other product (a chicken or fish seller, say): match the words of its names; if two products tie, ask instead of guessing
-   const words=x=>norm(x||'').split(' ').filter(w=>w.length>2);
-   const scored=P.map(p=>{const ws=[...new Set([...words(p.name),...words(p.en)])];return {p,n:ws.filter(w=>new RegExp('\\b'+w+'s?\\b').test(t)).length}}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
-   if(scored.length&&(scored.length===1||scored[0].n>scored[1].n))return scored[0].p.id;
+   for(const p of P){const e=p.en?norm(p.en).split(' ')[0]:'';if(e.length>2&&new RegExp('\\b'+e+'\\b').test(t))return p.id}
+   for(const p of P){const w=norm(p.name).split(' ')[0];if(w.length>2&&new RegExp('\\b'+w+'\\b').test(t))return p.id}
    return null};
   const NW={setengah:.5,separuh:.5,half:.5,satu:1,one:1,dua:2,two:2,tiga:3,three:3,empat:4,four:4,lima:5,five:5,enam:6,six:6,tujuh:7,seven:7,lapan:8,eight:8,sembilan:9,nine:9,sepuluh:10,ten:10,'dua puluh':20,twenty:20,'tiga puluh':30,thirty:30,'lima puluh':50,fifty:50};
   const UR='(kilogram|kilos|kilo|kg|grams|gram|g|millilitre|ml|litres|litre|liters|liter|l|biji|butir|pcs|pieces|piece|keping)';
@@ -491,16 +488,6 @@ export function mountVoiceApp(host, opts = {}) {
    ['fresh',/\b(segar|fresh|freshness|kesegaran|imbas|scan|sisa|waste)\b/],['ops',/\b(lulus|kelulusan|approve|approval|approvals|tindakan|operasi|operations)\b/],['rules',/\b(rules|automation|settings|tetapan|automasi|peraturan)\b/],['people',/\b(pasukan|team|staf|staff|pembekal|supplier|suppliers|orang|people)\b/]];
   const navName=id=>{const n=NAVALL.find(x=>x[0]===id);return n?L(n[1],n[2]).toLowerCase():id};
   const INTENT={order:['Order','Order'],usage:['Use stock','Guna stok'],receive:['Receive stock','Terima stok'],waste:['Report waste','Lapor sisa']};
-
-  function stockAnswer(item,text,usedQ){
-    const p=prod(item);log(text,L('Stock question','Soalan stok'),L('Answered','Dijawab'));
-    if(usedQ){const u=S.use[p.id]||0;return panel({state:L('Answer','Jawapan'),said:text,title:L(`${pn(p)} used today: ${fq(u)} ${U(p.unit)}`,`${pn(p)} digunakan hari ini: ${fq(u)} ${U(p.unit)}`),facts:[[L('usual','biasa'),`${p.avg} ${U(p.unit)}`],[L('balance','baki'),`${fq(p.qty)} ${U(p.unit)}`]],ttl:10000})}
-    const low=p.qty<=p.reorder;
-    return panel({state:L('Answer','Jawapan'),said:text,tone:low?'warn':'',title:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}`),
-     speak:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left. Lasts ${eta(p)}${low?'. This is low.':'.'}`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}. Cukup untuk ${eta(p)}${low?'. Stok rendah.':'.'}`),
-     facts:[[L('lasts about','cukup untuk'),eta(p)],[L('reorder at','order semula pada'),`${p.reorder} ${U(p.unit)}`]],
-     chips:low&&isMgr()?[{label:L('Order ','Order ')+suggest(p)+' '+U(p.unit),say:orderSay(p)}]:[{label:L('Open details','Buka butiran'),fn:()=>{S.filter='all';go('stock');setTimeout(()=>openDetail(item),500)}}],ttl:12000});
-  }
 
   function run(raw,src){
    const text=raw.trim();if(!text)return;const t=norm(text);
@@ -534,7 +521,15 @@ export function mountVoiceApp(host, opts = {}) {
      facts:low.slice(0,4).map(p=>[pn(p),`${suggest(p)} ${U(p.unit)}`]),chips:low.slice(0,3).map(p=>({label:L('Order ','Order ')+pn(p),say:orderSay(p)})),persist:true});
    }
    // question: how much is left / how much did we use
-   if(item&&!q&&/\b(berapa|how much|how many|baki|left|remaining|tinggal|lagi)\b/.test(t)&&!V.waste.test(t)&&!V.receive.test(t)&&!V.order.test(t))return stockAnswer(item,text,V.usage.test(t));
+   if(item&&!q&&/\b(berapa|how much|how many|baki|left|remaining|tinggal|lagi)\b/.test(t)&&!V.waste.test(t)&&!V.receive.test(t)&&!V.order.test(t)){
+    const p=prod(item);log(text,L('Stock question','Soalan stok'),L('Answered','Dijawab'));
+    if(V.usage.test(t)){const u=S.use[p.id]||0;return panel({state:L('Answer','Jawapan'),said:text,title:L(`${pn(p)} used today: ${fq(u)} ${U(p.unit)}`,`${pn(p)} digunakan hari ini: ${fq(u)} ${U(p.unit)}`),facts:[[L('usual','biasa'),`${p.avg} ${U(p.unit)}`],[L('balance','baki'),`${fq(p.qty)} ${U(p.unit)}`]],ttl:10000})}
+    const low=p.qty<=p.reorder;
+    return panel({state:L('Answer','Jawapan'),said:text,tone:low?'warn':'',title:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}`),
+     speak:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left. Lasts ${eta(p)}${low?'. This is low.':'.'}`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}. Cukup untuk ${eta(p)}${low?'. Stok rendah.':'.'}`),
+     facts:[[L('lasts about','cukup untuk'),eta(p)],[L('reorder at','order semula pada'),`${p.reorder} ${U(p.unit)}`]],
+     chips:low&&isMgr()?[{label:L('Order ','Order ')+suggest(p)+' '+U(p.unit),say:orderSay(p)}]:[{label:L('Open details','Buka butiran'),fn:()=>{S.filter='all';go('stock');setTimeout(()=>openDetail(item),500)}}],ttl:12000});
+   }
    // transactions
    for(const k of ['order','usage','receive','waste']){
     if(V[k].test(t)&&(item||q||k==='order')){
@@ -574,38 +569,9 @@ export function mountVoiceApp(host, opts = {}) {
      go(sc);if(auto)setTimeout(()=>scan(true),900);return;
     }
    }
-   const detail=()=>{log(text,L('Item details','Butiran item'),L('Navigated','Navigasi'));S.filter='all';go('stock');setTimeout(()=>openDetail(item),500)};
-   if(item){if(S.live&&!S.draft&&t.split(' ').length>3)return askLlm(text,detail);return detail()}
-   if(S.live&&!S.draft)return askLlm(text);
-   notUnderstood(text);
-  }
-  function notUnderstood(text){
+   if(item){log(text,L('Item details','Butiran item'),L('Navigated','Navigasi'));S.filter='all';go('stock');return setTimeout(()=>openDetail(item),500)}
    log(text,L('Not understood','Tidak faham'),L('Not understood','Tidak difahami'));
    panel({state:L('Not sure','Saya tak pasti'),tone:'bad',speak:L('Sorry, I did not catch that. Try one of these.','Maaf, saya tak faham. Cuba salah satu ini.'),said:text,title:L('Try one of these:','Cuba salah satu ini:'),chips:examples().slice(0,4).map(x=>({label:x,say:x})),ttl:12000});
-  }
-
-  /* ---- when the word rules do not understand: ask the Worker (an LLM that reads this company's own product list) ---- */
-  let llmSeq=0;
-  async function askLlm(text,onFail){
-   const fail=()=>onFail?(hidePanel(),onFail()):notUnderstood(text);
-   const my=++llmSeq;
-   panel({state:L('Working it out','Sedang faham'),title:L('One moment…','Sebentar…'),speak:false,persist:true});
-   const it=await understand(text,P,S.lang);
-   if(my!==llmSeq)return; // a newer command took over
-   if(!it)return fail();
-   const p=it.item_id?P.find(x=>String(x.id)===String(it.item_id)):null;
-   if(['usage','receive','order','waste'].includes(it.intent)){
-    log(text,L(...INTENT[it.intent]),L('Awaiting confirmation','Menunggu pengesahan'));
-    return startDraft(it.intent,p?p.id:null,it.qty,p&&it.unit===p.unit?it.unit:null,text);
-   }
-   if(it.intent==='stock_question'&&p)return stockAnswer(p.id,text,false);
-   if(it.intent==='navigate'&&it.screen){
-    if(!allowed(it.screen)){log(text,L('Open ','Buka ')+navName(it.screen),L('Not allowed','Tidak dibenarkan'));return deny()}
-    log(text,L('Open ','Buka ')+navName(it.screen),L('Navigated','Navigasi'));hidePanel();
-    if(it.screen==='stock')S.filter='all';go(it.screen);return;
-   }
-   if(it.intent==='briefing'){log(text,L('Daily briefing','Ringkasan harian'),L('Answered','Dijawab'));hidePanel();go('home');return setTimeout(speakBrief,700)}
-   fail();
   }
 
   /* ---- guided actions: ask only for what is missing, validate, confirm ---- */
