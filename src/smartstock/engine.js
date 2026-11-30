@@ -71,7 +71,7 @@ export function mountVoiceApp(host, opts = {}) {
   const U=u=>u==='biji'?L('pcs','biji'):u;
   const uw=u=>S.lang==='ms'?{kg:'kilo',L:'liter',biji:'biji'}[u]:{kg:'kg',L:'litres',biji:'pieces'}[u];
   const S=store.S||(store.S=(()=>{const S={
-   role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,
+   role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{try{return localStorage.getItem('ss-voice-out')!=='off'}catch(e){return true}})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
    audit:[],fresh:{res:null,scanning:false,n:0},rid:1
   };
@@ -364,8 +364,19 @@ export function mountVoiceApp(host, opts = {}) {
   function deny(){
    panel({state:L('No access','Tiada akses'),tone:'bad',title:(S.role==='staff'?L('This screen is for admins only.','Skrin ini untuk admin sahaja.'):L('This screen needs the owner or a finance permission.','Skrin ini perlukan pemilik atau kebenaran kewangan.')),chips:[{label:L('Open stock','Buka stok'),say:L('Open stock','Buka stok')}],ttl:5000});
   }
+  /* spoken replies: only for answers to something the person said (not for taps), in the app language */
+  let voices=[];try{voices=speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{voices=speechSynthesis.getVoices()}}catch(e){}
+  function say(txt){
+   if(!S.voiceOut||!txt)return;
+   try{
+    const lang=S.lang==='ms'?'ms-MY':'en-US',lc=lang.toLowerCase(),pre=lc.slice(0,2);
+    const v=voices.find(x=>x.lang.replace('_','-').toLowerCase()===lc)||voices.find(x=>x.lang.toLowerCase().startsWith(pre));
+    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang=lang;if(v)u.voice=v;speechSynthesis.speak(u);
+   }catch(e){}
+  }
   function panel(o){
    clearTimeout(panelTimer);acts=[];
+   if(S.speakNext&&o.speak!==false){S.speakNext=false;say(o.speak||[o.title,o.big,o.body].filter(Boolean).map(x=>String(x).replace(/[.\s]+$/,'')).join('. '))}
    const chips=(o.chips||[]).map(c=>{acts.push(c);return `<button class="chip" data-i="${acts.length-1}">${esc(c.label)}</button>`}).join('');
    const btns=(o.actions||[]).map(c=>{acts.push(c);return `<button class="btn ${c.kind||''} ${o.bigBtn?'big':''}" data-i="${acts.length-1}" style="${c.kind==='ok'?'flex:1':''}">${esc(c.label)}</button>`}).join('');
    const facts=o.facts?`<div class="facts">${o.facts.map(([a,b])=>`<div><b>${esc(b)}</b><span>${esc(a)}</span></div>`).join('')}</div>`:'';
@@ -456,7 +467,7 @@ export function mountVoiceApp(host, opts = {}) {
   const norm=t=>t.toLowerCase().replace(/[.,!?'"“”]/g,' ').replace(/\s+/g,' ').trim();
   const FSYN=[['apple','epal'],['orange','oren'],['banana','pisang'],['watermelon','tembikai'],['papaya','betik'],['mango','mangga'],['grapes','anggur'],['grape','anggur'],['strawberry','strawberi'],['strawberries','strawberi'],['pineapple','nanas'],['guava','jambu']];
   const findItem=t=>{
-   for(const [w,key] of FSYN)if(new RegExp('\\b'+w+'\\b').test(t)){const p=P.find(x=>norm(x.name).split(' ').includes(key));if(p)return p.id}
+   for(const [w,key] of FSYN)if(new RegExp('\\b'+w+'s?\\b').test(t)){const p=P.find(x=>norm(x.name).split(' ').includes(key));if(p)return p.id}
    for(const p of P){const e=p.en?norm(p.en).split(' ')[0]:'';if(e.length>2&&new RegExp('\\b'+e+'\\b').test(t))return p.id}
    for(const p of P){const w=norm(p.name).split(' ')[0];if(w.length>2&&new RegExp('\\b'+w+'\\b').test(t))return p.id}
    return null};
@@ -471,7 +482,7 @@ export function mountVoiceApp(host, opts = {}) {
    u=u?UM[u]:null;if(u==='g'){n/=1000;u='kg'}if(u==='ml'){n/=1000;u='L'}
    return {n,u};
   }
-  const V={usage:/\b(guna|digunakan|used|use|potong|keluarkan)\b/,receive:/\b(terima|receive|received|receiving|masuk|tambah|restock)\b/,order:/\b(order|tempah|pesan|beli|purchase)\b/,waste:/\b(buang|waste|wasted|rosak|basi|spoiled)\b/};
+  const V={usage:/\b(guna|digunakan|used|use|potong|keluarkan|pakai|dipakai)\b/,receive:/\b(terima|receive|received|receiving|masuk|tambah|restock|arrived|delivered|delivery|sampai)\b/,order:/\b(order|tempah|pesan|beli|purchase)\b/,waste:/\b(buang|membuang|dibuang|buangkan|campak|waste|wasted|rosak|basi|spoiled|threw|throw|thrown|dumped)\b/};
   const YES=/\b(ya|yes|betul|ok|okay|confirm|setuju|boleh|sahkan|correct)\b/, NO=/\b(tak|tidak|no|batal|cancel|salah|ulang)\b/;
   const NAVR=[['analytics',/\b(analytics|analitik|analisis|analysis|trend|graf|chart|ramalan|forecast)\b/],['home',/\b(utama|home|dashboard|balik|mula)\b/],['stock',/\b(stok|stock|produk|product|inventori|inventory|barang)\b/],['cost',/\b(kos|cost|kewangan|belanja)\b/],
    ['fresh',/\b(segar|fresh|freshness|kesegaran|imbas|scan|sisa|waste)\b/],['ops',/\b(lulus|kelulusan|approve|approval|approvals|tindakan|operasi|operations)\b/],['rules',/\b(rules|automation|settings|tetapan|automasi|peraturan)\b/],['people',/\b(pasukan|team|staf|staff|pembekal|supplier|suppliers|orang|people)\b/]];
@@ -480,6 +491,7 @@ export function mountVoiceApp(host, opts = {}) {
 
   function run(raw,src){
    const text=raw.trim();if(!text)return;const t=norm(text);
+   S.speakNext=src==='voice';
    const d=S.draft;
    if(d){
     if(d.awaiting==='confirm'){if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return commit()}if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}}
@@ -488,6 +500,36 @@ export function mountVoiceApp(host, opts = {}) {
     S.draft=null;
    }
    const item=findItem(t), q=findQty(t), navVerb=/\b(buka|open|pergi|go|tunjuk|show)\b/.test(t);
+   // settings by voice: language, spoken replies
+   if(/\b(tukar|switch|change|ubah)\b/.test(t)&&/\b(bahasa|language)\b/.test(t)){
+    const to=/\b(inggeris|english)\b/.test(t)?'en':/\b(melayu|malay|bm)\b/.test(t)?'ms':(S.lang==='ms'?'en':'ms');
+    log(text,L('Change language','Tukar bahasa'),L('Done','Dilaksana'));setLang(to);S.speakNext=true;
+    return panel({state:L('Language','Bahasa'),tone:'ok',title:L('Switched to English.','Bertukar ke Bahasa Melayu.'),ttl:3000});
+   }
+   if(/\b(mute|senyap|diam|voice off|unmute|voice on|buka suara)\b/.test(t)){
+    const on=/\b(unmute|voice on|buka suara)\b/.test(t);S.voiceOut=on;try{localStorage.setItem('ss-voice-out',on?'on':'off')}catch(e){}
+    log(text,L('Spoken replies','Jawapan bersuara'),L('Done','Dilaksana'));S.speakNext=on;
+    return panel({state:L('Voice','Suara'),tone:'ok',title:on?L('Spoken replies are on.','Jawapan bersuara dihidupkan.'):L('Spoken replies are off.','Jawapan bersuara dimatikan.'),ttl:3000});
+   }
+   // question: what should we order
+   if(!item&&!q&&/\b(perlu|patut|kena|should|need|what to|apa nak)\b/.test(t)&&/\b(beli|dibeli|membeli|order|diorder|tempah|ditempah|buy|purchase|reorder)\b/.test(t)){
+    const low=P.filter(p=>p.qty<=p.reorder).sort((a,b)=>runDays(a)-runDays(b));
+    log(text,L('What to order','Apa perlu order'),L('Answered','Dijawab'));
+    if(!low.length)return panel({state:L('Answer','Jawapan'),said:text,title:L('Nothing needs ordering right now.','Tiada apa perlu diorder sekarang.'),ttl:8000});
+    return panel({state:L('Answer','Jawapan'),said:text,title:L(`${low.length} item${low.length>1?'s':''} to order soon`,`${low.length} item perlu diorder`),
+     speak:L(`Order soon: ${low.map(p=>`${pn(p)}, ${suggest(p)} ${U(p.unit)}`).join('. ')}.`,`Perlu order: ${low.map(p=>`${pn(p)}, ${suggest(p)} ${U(p.unit)}`).join('. ')}.`),
+     facts:low.slice(0,4).map(p=>[pn(p),`${suggest(p)} ${U(p.unit)}`]),chips:low.slice(0,3).map(p=>({label:L('Order ','Order ')+pn(p),say:orderSay(p)})),persist:true});
+   }
+   // question: how much is left / how much did we use
+   if(item&&!q&&/\b(berapa|how much|how many|baki|left|remaining|tinggal|lagi)\b/.test(t)&&!V.waste.test(t)&&!V.receive.test(t)&&!V.order.test(t)){
+    const p=prod(item);log(text,L('Stock question','Soalan stok'),L('Answered','Dijawab'));
+    if(V.usage.test(t)){const u=S.use[p.id]||0;return panel({state:L('Answer','Jawapan'),said:text,title:L(`${pn(p)} used today: ${fq(u)} ${U(p.unit)}`,`${pn(p)} digunakan hari ini: ${fq(u)} ${U(p.unit)}`),facts:[[L('usual','biasa'),`${p.avg} ${U(p.unit)}`],[L('balance','baki'),`${fq(p.qty)} ${U(p.unit)}`]],ttl:10000})}
+    const low=p.qty<=p.reorder;
+    return panel({state:L('Answer','Jawapan'),said:text,tone:low?'warn':'',title:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}`),
+     speak:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left. Lasts ${eta(p)}${low?'. This is low.':'.'}`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}. Cukup untuk ${eta(p)}${low?'. Stok rendah.':'.'}`),
+     facts:[[L('lasts about','cukup untuk'),eta(p)],[L('reorder at','order semula pada'),`${p.reorder} ${U(p.unit)}`]],
+     chips:low&&isMgr()?[{label:L('Order ','Order ')+suggest(p)+' '+U(p.unit),say:orderSay(p)}]:[{label:L('Open details','Buka butiran'),fn:()=>{S.filter='all';go('stock');setTimeout(()=>openDetail(item),500)}}],ttl:12000});
+   }
    // transactions
    for(const k of ['order','usage','receive','waste']){
     if(V[k].test(t)&&(item||q||k==='order')){
@@ -514,7 +556,7 @@ export function mountVoiceApp(host, opts = {}) {
     const p=prod(item);log(text,L('Stock forecast','Ramalan stok'),L('Answered','Dijawab'));
     return panel({state:L('Estimate','Anggaran'),said:text,title:L(`${pn(p)} will last`,`${pn(p)} cukup untuk`),big:eta(p),facts:[[L('balance','baki'),`${fq(p.qty)} ${U(p.unit)}`],[L('average use','purata guna'),`${p.avg} ${U(p.unit)}/${L('day','hari')}`],[L('based on','asas'),L('14 days of sample data','14 hari data contoh')]],body:L('Estimated from average use, not guaranteed.','Anggaran dari purata guna, bukan jaminan.'),chips:S.role==='admin'?[{label:`Order ${suggest(p)} ${U(p.unit)}`,say:orderSay(p)}]:[],ttl:14000});
    }
-   if(/\b(ringkasan|briefing|summary|brief)\b/.test(t)){log(text,L('Daily briefing','Ringkasan harian'),L('Answered','Dijawab'));go('home');return setTimeout(speakBrief,700)}
+   if(/\b(ringkasan|briefing|summary|brief)\b/.test(t)||(/\b(macam mana|bagaimana|how is|how are|how s|status)\b/.test(t)&&/\b(stok|stock)\b/.test(t))){log(text,L('Daily briefing','Ringkasan harian'),L('Answered','Dijawab'));go('home');return setTimeout(speakBrief,700)}
    // filters
    if(/\b(expire|expires|expiry|expiring|luput|tamat tempoh|hampir tamat)\b/.test(t)){log(text,L('Filter expiring','Tapis hampir luput'),L('Navigated','Navigasi'));S.filter='exp';return go('stock')}
    if(/\b(rendah|low|hampir habis|kurang|nak habis)\b/.test(t)){log(text,L('Filter low stock','Tapis stok rendah'),L('Navigated','Navigasi'));S.filter='low';return go('stock')}
@@ -523,13 +565,13 @@ export function mountVoiceApp(host, opts = {}) {
     if(re.test(t)){
      if(!allowed(sc)){log(text,L('Open ','Buka ')+navName(sc),L('Not allowed','Tidak dibenarkan'));return deny()}
      log(text,L('Open ','Buka ')+navName(sc),L('Navigated','Navigasi'));if(sc==='stock')S.filter='all';
-     const auto=sc==='fresh'&&/\b(imbas|scan)\b/.test(t);
+     const auto=sc==='fresh'&&/\b(imbas|scan)\b/.test(t);if(src==='voice')say(L('Opening ','Membuka ')+navName(sc));
      go(sc);if(auto)setTimeout(()=>scan(true),900);return;
     }
    }
    if(item){log(text,L('Item details','Butiran item'),L('Navigated','Navigasi'));S.filter='all';go('stock');return setTimeout(()=>openDetail(item),500)}
    log(text,L('Not understood','Tidak faham'),L('Not understood','Tidak difahami'));
-   panel({state:L('Not sure','Saya tak pasti'),tone:'bad',said:text,title:L('Try one of these:','Cuba salah satu ini:'),chips:examples().slice(0,4).map(x=>({label:x,say:x})),ttl:12000});
+   panel({state:L('Not sure','Saya tak pasti'),tone:'bad',speak:L('Sorry, I did not catch that. Try one of these.','Maaf, saya tak faham. Cuba salah satu ini.'),said:text,title:L('Try one of these:','Cuba salah satu ini:'),chips:examples().slice(0,4).map(x=>({label:x,say:x})),ttl:12000});
   }
 
   /* ---- guided actions: ask only for what is missing, validate, confirm ---- */
@@ -553,7 +595,7 @@ export function mountVoiceApp(host, opts = {}) {
    const amt=q*p.cost, sign=d.type==='receive'?'+':d.type==='order'?'':'−';
    const lvl=d.type==='order'?L('Needs admin approval','Perlu kelulusan admin'):d.type==='waste'&&amt>S.rules.limit?L(`Over RM ${S.rules.limit}, needs approval`,`Melebihi RM ${S.rules.limit}, perlu kelulusan`):'';
    const facts=d.type==='order'?[[L('estimate','anggaran'),rm(amt)],[L('supplier','pembekal'),p.sup]]:[[L('new balance','baki baru'),`${fq(d.type==='receive'?p.qty+q:p.qty-q)} ${U(p.unit)}`],...(canFin()?[[L('cost','kos'),rm(amt)]]:[])];
-   panel({state:lvl||L('Confirm','Sahkan'),tone:lvl?'warn':'',said:d.said,title:VERB()[d.type]+' '+pn(p).toLowerCase(),big:`${sign}${fq(q)} ${U(p.unit)}`,facts,
+   panel({state:lvl||L('Confirm','Sahkan'),tone:lvl?'warn':'',said:d.said,speak:L(`${VERB()[d.type]} ${fq(q)} ${U(p.unit)} ${pn(p).toLowerCase()}${lvl?'. '+lvl:''}. Say confirm, or cancel.`,`${VERB()[d.type]} ${fq(q)} ${U(p.unit)} ${pn(p).toLowerCase()}${lvl?'. '+lvl:''}. Sebut betul, atau batal.`),title:VERB()[d.type]+' '+pn(p).toLowerCase(),big:`${sign}${fq(q)} ${U(p.unit)}`,facts,
     actions:[{label:L('Redo','Ulang'),fn:()=>{S.draft=null;hidePanel()}},{label:d.type==='order'&&S.role==='staff'?L('Send to admin','Hantar kepada admin'):L('Confirm','Betul'),kind:'ok',fn:commit}],bigBtn:true,persist:true,html:`<span class="say" style="margin-top:12px">${L('or say','atau sebut')} <q>${L('confirm','betul')}</q></span>`});
   }
   function tick(){} /* tasks close themselves on the server once the stock situation changes (generate_tasks) */
@@ -705,9 +747,9 @@ export function mountVoiceApp(host, opts = {}) {
 
   function speakBrief(){
    const low=P.filter(p=>p.qty<=p.reorder);
-   const txt=L(`${greet()}, ${who()}. ${low.length?low.map(p=>`${pn(p)} is almost out, about ${eta(p)} left.`).join(' '):'Stock levels are healthy.'} Cost today is ${Math.round(costToday())} ringgit.`,
+   const txt=L(`${greet()}, ${who()}. ${low.length?low.map(p=>`${pn(p)} is almost out, ${eta(p)} left.`).join(' '):'Stock levels are healthy.'} Cost today is ${Math.round(costToday())} ringgit.`,
     `${greet()}, ${who()}. ${low.length?low.map(p=>`${pn(p)} hampir habis, cukup ${eta(p)}.`).join(' '):'Stok semua baik.'} Kos hari ini ${Math.round(costToday())} ringgit.`);
-   try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(txt);u.lang=S.lang==='ms'?'ms-MY':'en-US';speechSynthesis.speak(u)}catch(e){}
+   S.speakNext=false;say(txt);
    panel({state:L('Daily briefing','Ringkasan harian'),title:txt,ttl:12000});
   }
 
