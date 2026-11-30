@@ -28,6 +28,10 @@ export async function signInWithGoogle() {
 export async function signOut() {
   try { await supabase.auth.signOut(); } catch (e) { /* offline: the local session is cleared anyway */ }
 }
+/* The signed-in user's access token, for calls to our own Worker (null when signed out / demo). */
+export async function accessToken() {
+  try { const { data } = await supabase.auth.getSession(); return data.session ? data.session.access_token : null; } catch { return null; }
+}
 export async function currentUser() {
   const { data } = await supabase.auth.getSession();
   return data.session ? data.session.user : null;
