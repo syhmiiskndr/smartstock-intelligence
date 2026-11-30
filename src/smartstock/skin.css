@@ -84,3 +84,4 @@
 #ss-root .tile[data-tile=receive] .ico{background:#2FA566!important}
 #ss-root .tile[data-go=fresh] .ico{background:var(--lime)!important}
 #ss-root .tile[data-tile=waste] .ico{background:#E2452F!important}
+#ss-root .fm-f input:focus,#ss-root .fm-f select:focus{border-color:var(--ink);box-shadow:0 0 0 3px color-mix(in srgb,var(--lime) 70%,transparent)}

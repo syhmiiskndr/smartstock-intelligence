@@ -1,6 +1,6 @@
 /* Scene "fresh" – one file per page. Receives the shared engine API and returns its render functions. */
 export default function freshScene(api) {
-  const { S, L, sayHint, sh, rm0, esc, aiOn } = api;
+  const { S, L, sayHint, sh, rm0, esc } = api;
   const MS_FRUIT={banana:'pisang',apple:'epal',orange:'oren'};
 
   function bananaSvg(bad){
@@ -9,6 +9,7 @@ export default function freshScene(api) {
   }
 
   function freshScene(){
+   const aiOn=api.aiOn; // read at render time: the address can change while the app is open
    const F=S.fresh, r=F.res, c=2*Math.PI*30;
    const wt=S.waste.reduce((a,w)=>a+w.amt,0), mx=Math.max(1,...S.waste.map(w=>w.amt));
    const stageTxt={fresh:L('Fresh','Segar'),semi:L('Use soon','Guna segera'),rotten:L('Spoiled','Rosak')};
@@ -26,7 +27,8 @@ export default function freshScene(api) {
     <div class="row"><button class="btn primary big" data-scan="1" aria-label="${L('Scan','Imbas')}" ${F.scanning?'disabled':''}>${F.scanning?L('Scanning…','Mengimbas…'):L('Scan','Imbas')}</button></div>${aiOn?`<div class="row cam-links">${F.stream?`<button class="btn" data-cam-off="1">${L('Cancel','Batal')}</button>`:(r||F.shot)&&!F.scanning?`<button class="btn primary" data-retake="1">${L('Retake','Ambil semula')}</button><button class="btn" data-clear="1">${L('Clear','Kosongkan')}</button>`:''}<button class="btn" data-upload="1" ${F.scanning?'disabled':''}>${L('Choose a photo instead','Pilih gambar sebaliknya')}</button></div>`:''}</div>
     <div>${res}<h2 class="h2" style="margin-top:${r?22:6}px">${L('Waste by cost (RM)','Sisa ikut kos (RM)')}</h2>
     <div class="bubbles">${S.waste.map(w=>{const d=46+w.amt/mx*54;return `<span class="bub" style="width:${d}px;height:${d}px">${esc(w.n)}<br>${Math.round(w.amt)}</span>`}).join('')}</div></div></div>
-   <p class="demo-note">${aiOn?L('AI freshness check. An indicator only. Photograph a few fruit at a time: piles and crowded trays are not reliable.','Semakan kesegaran AI. Indikator sahaja. Ambil gambar beberapa buah sahaja: longgokan dan dulang padat tidak boleh dipercayai.'):L('Camera scan is coming: the AI service is not connected yet. Waste below is real data.','Imbasan kamera akan datang: perkhidmatan AI belum disambung. Sisa di bawah ialah data sebenar.')}</p>`;
+   <p class="demo-note">${aiOn?L('AI freshness check. An indicator only. Photograph a few fruit at a time: piles and crowded trays are not reliable.','Semakan kesegaran AI. Indikator sahaja. Ambil gambar beberapa buah sahaja: longgokan dan dulang padat tidak boleh dipercayai.'):L('Camera scan is coming: the AI service is not connected yet. Waste below is real data.','Imbasan kamera akan datang: perkhidmatan AI belum disambung. Sisa di bawah ialah data sebenar.')}</p>
+   <p class="demo-note"><button type="button" class="chip" data-ai-set="1">${L('AI service address','Alamat servis AI')}</button></p>`;
   }
 
   return { fresh:freshScene };
