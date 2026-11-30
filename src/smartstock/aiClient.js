@@ -1,9 +1,53 @@
 /* Talks to the SmartStock AI service (ai/service in this repo): POST /inspect with one photo.
- * Set VITE_AI_SERVICE_URL in .env (e.g. http://localhost:8000). Empty = the Fresh page keeps its "coming soon" message.
+ * Set VITE_AI_SERVICE_URL in .env (e.g. http://localhost:8000), or save an address in the app (Fresh page, "AI service address").
+ * Empty = the Fresh page keeps its "coming soon" message.
  * Do NOT put the service's AI_SERVICE_KEY in the web app: anything in the browser can be read by anyone. */
-const BASE = String(import.meta.env?.VITE_AI_SERVICE_URL || '').replace(/\/+$/, '');
+const ENV = String(import.meta.env?.VITE_AI_SERVICE_URL || '').replace(/\/+$/, '');
+const KEY = 'ss-ai-url'; // an address saved on this device wins over VITE_AI_SERVICE_URL, so it can change without a rebuild
+const clean = (v) => String(v || '').trim().replace(/\/+$/, '');
 
-export const aiConfigured = Boolean(BASE);
+/** The address in use right now: the one saved on this device, else the build-time default. */
+export function aiBase() {
+  try { const v = clean(localStorage.getItem(KEY)); if (v) return v; } catch { /* private mode */ }
+  return ENV;
+}
+export const aiConfigured = () => Boolean(aiBase());
+
+/** Returns the cleaned address if it is safe to call from the browser (https, or http on this computer), else ''. */
+export function validAiUrl(v) {
+  try {
+    const u = new URL(clean(v));
+    const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
+    if (u.protocol === 'https:' || (u.protocol === 'http:' && local)) return clean(u.origin + u.pathname);
+  } catch { /* not a URL */ }
+  return '';
+}
+
+/** Saves the address on this device. An empty value goes back to the default. Throws 'bad' for an unusable address. */
+export function setAiBase(v) {
+  const c = clean(v);
+  if (!c) { try { localStorage.removeItem(KEY); } catch { /* ignore */ } return ''; }
+  const ok = validAiUrl(c);
+  if (!ok) throw new Error('bad');
+  try { localStorage.setItem(KEY, ok); } catch { /* ignore */ }
+  return ok;
+}
+
+/** Calls GET /health. Resolves { ok, model, kind } and never throws. */
+export async function testAi(url = aiBase()) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 10000);
+  try {
+    const res = await fetch(`${url}/health`, { signal: ctl.signal });
+    if (!res.ok) return { ok: false, kind: 'http', status: res.status };
+    const j = await res.json();
+    return { ok: j.status === 'ok', kind: j.status === 'ok' ? '' : 'starting', model: j.model_version || '' };
+  } catch (e) {
+    return { ok: false, kind: e.name === 'AbortError' ? 'timeout' : 'network' };
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 const MAX_SIDE = 1600; // phone photos are huge; this keeps the upload small and fast
 
@@ -24,7 +68,7 @@ async function shrink(file) {
 }
 
 /** Sends one photo. Resolves with the service's JSON ({ items:[...], model_version, elapsed_ms }). */
-export async function inspectPhoto(file, { expectedFruit = '', baseUrl = BASE, resize = true, timeoutMs = 30000 } = {}) {
+export async function inspectPhoto(file, { expectedFruit = '', baseUrl = aiBase(), resize = true, timeoutMs = 30000 } = {}) {
   const body = new FormData();
   const photo = resize ? await shrink(file) : file;
   body.append('file', photo, 'photo.jpg');

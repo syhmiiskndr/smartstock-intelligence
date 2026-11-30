@@ -5,7 +5,7 @@ import './voice.css';
 import './skin.css';
 import MARKUP from './markup.js';
 import * as DB from './data.js';
-import { aiConfigured, inspectPhoto, toScanResult } from './aiClient.js';
+import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl, inspectPhoto, toScanResult } from './aiClient.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
@@ -585,6 +585,27 @@ export function mountVoiceApp(host, opts = {}) {
   function addReq(r){r.id=S.rid++;r.status='pending';S.requests.unshift(r);refresh()}
   function refresh(){render(false);if(S.drawer)drawDrawer()}
 
+  /* AI service address: saved on this device, so it can be changed (laptop tunnel, Cloud Run) without a new deploy. */
+  function aiSettings(msg){
+   const say=m=>{const e=$('#ai-msg');if(e)e.textContent=m};
+   const val=()=>($('#ai-url')||{}).value||'';
+   const test=async()=>{
+    const u=validAiUrl(val());
+    if(!u){say(L('That is not a usable address. It must start with https://','Alamat itu tidak boleh digunakan. Ia mesti bermula dengan https://'));return}
+    say(L('Testing…','Menguji…'));
+    const r=await testAi(u);
+    say(r.ok?L('Connected. Model '+(r.model||''),'Bersambung. Model '+(r.model||'')):r.kind==='starting'?L('Service is starting. Try again in a few seconds.','Servis sedang bermula. Cuba lagi sebentar.'):r.kind==='timeout'?L('No answer in 10 seconds. Is the service running?','Tiada jawapan dalam 10 saat. Adakah servis berjalan?'):r.kind==='http'?L('The address answered with an error ('+r.status+').','Alamat itu menjawab dengan ralat ('+r.status+').'):L('Cannot reach it. Check the address, the internet, and that the service allows this website (ALLOWED_ORIGINS).','Tidak dapat dicapai. Semak alamat, internet, dan servis membenarkan laman ini (ALLOWED_ORIGINS).'));
+   };
+   const save=()=>{
+    try{setAiBase(val())}catch{say(L('That is not a usable address. It must start with https://','Alamat itu tidak boleh digunakan. Ia mesti bermula dengan https://'));return}
+    say(L('Saved on this device.','Disimpan pada peranti ini.'));refresh();
+   };
+   panel({state:L('AI service','Servis AI'),persist:true,title:L('AI service address','Alamat servis AI'),
+    html:`<div class="fm"><label class="fm-f">${L('AI service address','Alamat servis AI')}<input id="ai-url" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://" value="${esc(aiBase())}"></label><p class="p-body" id="ai-msg" aria-live="polite">${esc(msg||L('Saved on this device only. Must start with https://','Disimpan pada peranti ini sahaja. Mesti bermula dengan https://'))}</p></div>`,
+    actions:[{label:L('Test','Uji'),fn:test},{label:L('Save','Simpan'),kind:'ok',fn:save}],
+    chips:[{label:L('Use default','Guna lalai'),fn:()=>{setAiBase('');aiSettings(L('Back to the default address.','Kembali ke alamat lalai.'));refresh()}}]});
+  }
+
   function decide(ok,said){
    if(!isMgr())return panel({state:L('No access','Tiada akses'),tone:'bad',title:L('Only admins can approve.','Hanya admin boleh meluluskan.'),ttl:4000});
    const r=pending()[0];
@@ -665,8 +686,8 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function scan(auto){
    const F=S.fresh;
-   if(!aiConfigured){
-    panel({state:L('Coming soon','Akan datang'),tone:'warn',title:L('Freshness model not connected yet.','Model kesegaran belum disambung.'),body:L('The AI service address is not set (VITE_AI_SERVICE_URL).','Alamat perkhidmatan AI belum ditetapkan (VITE_AI_SERVICE_URL).')});
+   if(!aiConfigured()){
+    panel({state:L('Coming soon','Akan datang'),tone:'warn',title:L('Freshness model not connected yet.','Model kesegaran belum disambung.'),body:L('The AI service address is not set.','Alamat servis AI belum ditetapkan.'),actions:[{label:L('Set address','Tetapkan alamat'),kind:'ok',fn:()=>aiSettings()}],persist:true});
     return;
    }
    if(F.scanning)return;
@@ -871,6 +892,7 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=e.target.closest('#stage [data-an-cat]')){const c=b.dataset.anCat;S.an.cat=S.an.cat===c?null:c;refresh()}
    if(b=e.target.closest('#stage [data-rule]')){const k=b.dataset.rule;b.setAttribute('aria-checked',!S.rules[k]);setRule({[k]:!S.rules[k]})}
    if(b=e.target.closest('#stage [data-autonomy]'))pickAutonomy(b.dataset.autonomy);
+   if(b=e.target.closest('#stage [data-ai-set]'))aiSettings();
   });
   /* sliders move the number while dragging and save when released */
   const SLIDERS={limit:'limit',autolimit:'autoLimit',autocap:'autoCap'};
@@ -1102,7 +1124,8 @@ export function mountVoiceApp(host, opts = {}) {
     get S(){return S},
     get L(){return L},
     get sayHint(){return sayHint},
-    get aiOn(){return aiConfigured},
+    get aiOn(){return aiConfigured()},
+    get aiBase(){return aiBase()},
     get examples(){return examples},
     get ic(){return ic},
     get ringSet(){return ringSet},
