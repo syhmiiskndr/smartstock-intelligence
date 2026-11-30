@@ -1,9 +1,24 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "smartstock-intelligence",
+  "main": "worker/index.js",
   "compatibility_date": "2026-11-01",
   "assets": {
     "directory": "./dist",
-    "not_found_handling": "single-page-application"
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "ai": { "binding": "AI" },
+  "vars": {
+    "SUPABASE_URL": "https://rvsfiozmlbxxhinltfdq.supabase.co"
+  },
+  // Preview builds (pull requests) are deployed with `wrangler preview`, which reads this block.
+  // There is only one Supabase project today, so previews use it too; change the address if a separate dev project is created.
+  "previews": {
+    "vars": {
+      "SUPABASE_URL": "https://rvsfiozmlbxxhinltfdq.supabase.co"
+    },
+    "ai": { "binding": "AI" }
   }
 }
