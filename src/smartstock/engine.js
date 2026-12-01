@@ -366,13 +366,14 @@ export function mountVoiceApp(host, opts = {}) {
    panel({state:L('No access','Tiada akses'),tone:'bad',title:(S.role==='staff'?L('This screen is for admins only.','Skrin ini untuk admin sahaja.'):L('This screen needs the owner or a finance permission.','Skrin ini perlukan pemilik atau kebenaran kewangan.')),chips:[{label:L('Open stock','Buka stok'),say:L('Open stock','Buka stok')}],ttl:5000});
   }
   /* spoken replies: only for answers to something the person said (not for taps), in the app language */
+  let speaking=false;
   let voices=[];try{voices=speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{voices=speechSynthesis.getVoices()}}catch(e){}
   function say(txt){
    if(!S.voiceOut||!txt)return;
    try{
     const lang=S.lang==='ms'?'ms-MY':'en-US',lc=lang.toLowerCase(),pre=lc.slice(0,2);
     const v=voices.find(x=>x.lang.replace('_','-').toLowerCase()===lc)||voices.find(x=>x.lang.toLowerCase().startsWith(pre));
-    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang=lang;if(v)u.voice=v;speechSynthesis.speak(u);
+    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang=lang;if(v)u.voice=v;speaking=true;u.onend=u.onerror=()=>{speaking=false};speechSynthesis.speak(u);
    }catch(e){}
   }
   function panel(o){
@@ -434,24 +435,36 @@ export function mountVoiceApp(host, opts = {}) {
    });
   }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  let rec=null;
+  let rec=null,recTimer=null,listenSeq=0;
+  /* Phones (iPhone Safari especially) can leave the microphone unavailable right after the app spoke, or never end a
+     recognition that heard nothing. So: stop our own voice first, close any earlier recognition, and give up after 9 s of silence. */
+  function stopRec(){clearTimeout(recTimer);const r=rec;rec=null;if(r){r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}}
   function listen(){
    if(!SR||S.micBlocked)return openCmd(S.micBlocked?NOMIC():L('This browser has no speech recognition. Type, or tap a phrase.','Pelayar ini tiada pengecaman suara. Taip atau tekan frasa.'));
-   try{
-    rec=new SR();rec.lang=S.lang==='ms'?'ms-MY':'en-US';rec.interimResults=true;rec.maxAlternatives=1;
-    let final='',got=false;
-    rec.onstart=()=>{setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel()};
-    rec.onresult=e=>{let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}setHint('“'+t+'”',true)};
-    rec.onerror=e=>{got=true;setOrb('idle');startHints();
-     if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){S.micBlocked=true;openCmd(NOMIC())}
-     else if(e.error==='no-speech')panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Try again.','Tiada suara dikesan. Cuba lagi.'),ttl:4000});};
-    rec.onend=()=>{if($('#orb').dataset.state==='listening'){setOrb('idle');startHints()}if(final&&!got){got=true;setOrb('processing');setTimeout(()=>{setOrb('idle');run(final,'voice');startHints()},300)}};
-    rec.start();
-   }catch(err){S.micBlocked=true;openCmd(NOMIC())}
+   const wasSpeaking=speaking,seq=++listenSeq;
+   try{speechSynthesis.cancel()}catch(e){}
+   speaking=false;stopRec();
+   const begin=()=>{
+    if(seq!==listenSeq)return; // tapped again while waiting
+    try{
+     const me=rec=new SR();me.lang=S.lang==='ms'?'ms-MY':'en-US';me.interimResults=true;me.maxAlternatives=1;
+     let final='',got=false;
+     const giveUp=()=>{if(rec!==me||got)return;got=true;stopRec();setOrb('idle');startHints();panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Tap the mic and try again.','Tiada suara dikesan. Tekan mikrofon dan cuba lagi.'),ttl:4000})};
+     me.onstart=()=>{setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel();clearTimeout(recTimer);recTimer=setTimeout(giveUp,9000)};
+     me.onresult=e=>{clearTimeout(recTimer);let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}setHint('“'+t+'”',true)};
+     me.onerror=e=>{clearTimeout(recTimer);got=true;setOrb('idle');startHints();
+      if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){S.micBlocked=true;openCmd(NOMIC())}
+      else if(e.error==='no-speech')panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Try again.','Tiada suara dikesan. Cuba lagi.'),ttl:4000});};
+     me.onend=()=>{clearTimeout(recTimer);if($('#orb').dataset.state==='listening'){setOrb('idle');startHints()}if(final&&!got){got=true;setOrb('processing');setTimeout(()=>{setOrb('idle');run(final,'voice');startHints()},300)}};
+     me.start();
+    }catch(err){S.micBlocked=true;openCmd(NOMIC())}
+   };
+   if(wasSpeaking){setOrb('listening');setHint(L('Listening…','Mendengar…'),true);setTimeout(begin,350)} // let the phone hand the microphone back
+   else begin();
   }
   $('#orb').onclick=()=>{
    const st=$('#orb').dataset.state;
-   if(st==='listening'){try{rec&&rec.stop()}catch(e){}clearInterval(typing);setOrb('idle');startHints();return}
+   if(st==='listening'){listenSeq++;clearTimeout(recTimer);try{rec&&rec.stop()}catch(e){}clearInterval(typing);setOrb('idle');startHints();return}
    if(st==='idle')listen();
   };
 
