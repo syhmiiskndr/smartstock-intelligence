@@ -4,11 +4,11 @@ export default function homeScene(api) {
 
   /* real tasks from the database: open first, high priority marked; managers can add and remove manual tasks */
   function taskList(){
-   const T=S.tasks,mgr=S.role!=='staff',shown=T.slice(0,10),done=T.filter(t=>t.done).length;
+   const T=S.tasks,mgr=S.role!=='staff',LIM=5,shown=S.tasksAll?T:T.slice(0,LIM),done=T.filter(t=>t.done).length;
    const row=t=>{const x=`<button class="task ${t.done?'done':''}" data-task="${t.id}"><i>${ic('check',14)}</i><span>${t.high&&!t.done?`<b class="hi" title="${L('Important','Penting')}">!</b>`:''}${esc(taskText(t))}${t.due&&!t.done?`<small>${L('Due','Tarikh')} ${esc(t.due)}</small>`:''}</span></button>`;
     return mgr&&t.kind==='manual'?`<div class="task-wrap">${x}<button class="task-x" data-pp="deltask:${t.id}" aria-label="${L('Remove task','Buang tugas')}">${ic('x',14)}</button></div>`:x;};
    return `<h2 class="h2">${L("Today's tasks",'Tugas hari ini')} <span class="pill ${T.length&&done===T.length?'ok':''}" style="vertical-align:middle">${done}/${T.length}</span>${mgr?` <button class="btn" style="margin-left:10px" data-pp="addtask">${L('Add task','Tambah tugas')}</button>`:''}</h2>
-   <div class="tasks">${shown.length?shown.map(row).join(''):`<p class="meta">${L('No tasks right now. They appear when stock needs attention.','Tiada tugas sekarang. Ia muncul bila stok perlukan perhatian.')}</p>`}${T.length>shown.length?`<p class="meta">+${T.length-shown.length} ${L('more','lagi')}</p>`:''}</div>`;
+   <div class="tasks">${shown.length?shown.map(row).join(''):`<p class="meta">${L('No tasks right now. They appear when stock needs attention.','Tiada tugas sekarang. Ia muncul bila stok perlukan perhatian.')}</p>`}${T.length>LIM?`<button class="btn task-more" data-tasks-all="1">${S.tasksAll?L('Show fewer','Tunjuk kurang'):L(`Show all ${T.length} tasks`,`Tunjuk semua ${T.length} tugas`)}</button>`:''}</div>`;
   }
 
   function homeStaff(){

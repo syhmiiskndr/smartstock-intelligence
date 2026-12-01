@@ -114,12 +114,38 @@ export function mountVoiceApp(host, opts = {}) {
   /* ---- company setup and management forms (live accounts only) ---- */
   const FM=(id,label,type,ph,val)=>`<label class="fm-f"><span>${label}</span><input id="fm-${id}" type="${type||'text'}" placeholder="${esc(ph||'')}" value="${esc(val||'')}" autocomplete="off" ${type==='number'?'inputmode="decimal" step="any"':''}></label>`;
   const FMS=(id,label,opts,sel)=>`<label class="fm-f"><span>${label}</span><select id="fm-${id}">${opts.map(([v,t])=>`<option value="${esc(v)}" ${String(v)===String(sel)?'selected':''}>${esc(t)}</option>`).join('')}</select></label>`;
-  const fmErr=m=>{const e=$('#fm-err');if(e)e.textContent=m};
+  const fmErr=m=>{const e=$('#fm-err');if(e){e.textContent=m;if(m)e.scrollIntoView({block:'nearest'})}};
+  /* each item has a usual supplier. The form starts on it, follows the item you pick, and asks twice before you choose someone else. */
+  const supName=id=>{const v=(S.vendors||[]).find(x=>String(x.id)===String(id));return v?v.name:''};
+  function supplierField(p){
+   const vs=S.vendors||[],usual=p.supId?String(p.supId):'',opt=v=>`<option value="${esc(v.id)}" ${String(v.id)===usual?'selected':''}>${esc(v.name)}</option>`;
+   const main=vs.filter(v=>String(v.id)===usual),rest=vs.filter(v=>String(v.id)!==usual);
+   return `<label class="fm-f"><span>${L('Supplier','Pembekal')}</span><select id="fm-vendor">${usual?'':'<option value="">-</option>'}${main.map(opt).join('')}${rest.length?`<optgroup label="${L('Other suppliers','Pembekal lain')}">${rest.map(opt).join('')}</optgroup>`:''}</select></label><p class="fm-warn" id="fm-warn" role="status"></p>`;
+  }
+  function supplierWarn(){
+   const it=prod($('#fm-item').value),sel=$('#fm-vendor'),w=$('#fm-warn');if(!it||!sel||!w)return false;
+   const odd=!!(it.supId&&sel.value&&String(sel.value)!==String(it.supId));
+   w.textContent=odd?L(`${pn(it)} usually comes from ${supName(it.supId)}. Choose ${supName(sel.value)} only if this delivery really came from them.`,`${pn(it)} biasanya datang daripada ${supName(it.supId)}. Pilih ${supName(sel.value)} hanya jika penghantaran ini memang daripada mereka.`):'';
+   w.classList.toggle('on',odd);return odd;
+  }
+  function bindSupplierField(){
+   const it=$('#fm-item'),sel=$('#fm-vendor');if(!it||!sel)return;
+   S.supOk=null;
+   it.addEventListener('change',()=>{const p=prod(it.value);if(p&&p.supId)sel.value=String(p.supId);const c=$('#fm-cost');if(c&&p&&p.cost)c.value=String(Math.round(p.cost*100)/100);S.supOk=null;supplierWarn()});
+   sel.addEventListener('change',()=>{S.supOk=null;supplierWarn()});
+  }
+  /* first tap on Receive with an unusual supplier only shows the warning; the same choice tapped again goes through */
+  function supplierGuard(v){
+   const it=prod(v.item);if(!it||!it.supId||!v.vendor||String(v.vendor)===String(it.supId))return '';
+   const key=v.item+':'+v.vendor;if(S.supOk===key)return '';
+   S.supOk=key;supplierWarn();
+   return L(`Not the usual supplier for ${pn(it)}. Tap again to confirm.`,`Bukan pembekal biasa untuk ${pn(it)}. Tekan sekali lagi untuk sahkan.`);
+  }
   function fmPanel(o){
    panel({state:o.state||'',title:o.title,body:o.body,persist:true,
     html:`<div class="fm">${o.html}<p class="lg-err fm-err" id="fm-err" role="alert"></p></div>`,
     actions:[{label:L('Cancel','Batal'),fn:hidePanel},{label:o.cta,kind:'ok',fn:()=>{
-     const v={};$$('#panel [id^="fm-"]').forEach(el=>{if(el.id!=='fm-err')v[el.id.slice(3)]=el.value.trim()});
+     const v={};$$('#panel input[id^="fm-"],#panel select[id^="fm-"]').forEach(el=>{v[el.id.slice(3)]=el.value.trim()});
      const bad=o.check&&o.check(v);if(bad){fmErr(bad);return}
      fmErr('');ppDone(o.run(v),o.done)}}]});
    const f=$('#panel input');if(f)f.focus({preventScroll:true});
@@ -203,12 +229,13 @@ export function mountVoiceApp(host, opts = {}) {
      body:t?'':L('An admin approves it before stock is added.','Admin lulus dahulu sebelum stok ditambah.'),cta:t?L('Receive','Terima'):L('Send to admin','Hantar kepada admin'),
      done:t?L('Stock received','Stok diterima'):L('Sent to admin','Dihantar kepada admin'),
      html:FMS('item',L('Item','Item'),P.map(x=>[x.id,pn(x)]),p0.id)+FM('qty',L('Quantity received','Kuantiti diterima'),'number','0')
-      +FMS('vendor',L('Supplier','Pembekal'),[['','-'],...(S.vendors||[]).map(v=>[v.id,v.name])],p0.supId||'')
+      +supplierField(p0)
       +(fin||t?FM('cost',L('Cost per unit (RM)','Kos seunit (RM)'),'number','',p0.cost?String(Math.round(p0.cost*100)/100):''):'')
       +FM('expiry',L('Expiry date (leave empty to use shelf life)','Tarikh luput (kosongkan untuk guna hayat simpanan)'),'date','',''),
-     check:v=>!(Number(v.qty)>0)?L('Enter the quantity received.','Masukkan kuantiti diterima.'):(v.expiry&&v.expiry<new Date().toISOString().slice(0,10)?L('Expiry date is in the past.','Tarikh luput telah lepas.'):''),
+     check:v=>!(Number(v.qty)>0)?L('Enter the quantity received.','Masukkan kuantiti diterima.'):(v.expiry&&v.expiry<new Date().toISOString().slice(0,10)?L('Expiry date is in the past.','Tarikh luput telah lepas.'):supplierGuard(v)),
      run:v=>{const x=prod(v.item),o={vendorId:v.vendor?Number(v.vendor):null,cost:v.cost===''||v.cost==null?null:Number(v.cost),expiry:v.expiry||null};
       return t?DB.receive(x,Number(v.qty),o):DB.requestStockIn(x,Number(v.qty),o)}});
+    bindSupplierField();
    }else if(k==='count'&&mgr){
     fmPanel({state:L('Stock count','Kiraan stok'),title:L('Count your stock','Kira stok anda'),body:L('Fill in only the items you counted. The difference is recorded.','Isi item yang dikira sahaja. Perbezaan direkod.'),
      cta:L('Save count','Simpan kiraan'),done:L('Stock count saved','Kiraan stok disimpan'),
@@ -862,6 +889,7 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-afilter]')){if(S.auditV)S.auditV.filter=b.dataset.afilter;return refresh()}
    if(b=t.closest('#stage [data-amore]'))return loadAudit(false);
    if(b=t.closest('#stage [data-jar]'))return openDetail(b.dataset.jar);
+   if(b=t.closest('#stage [data-tasks-all]')){S.tasksAll=!S.tasksAll;refresh();return}
    if(b=t.closest('#stage [data-task]')){const k=S.tasks.find(x=>x.id===b.dataset.task);if(!k)return;k.done=!k.done;refresh();return dbw(()=>DB.completeTask(k.id,k.done))}
    if(b=t.closest('#stage [data-tile]'))return startDraft(b.dataset.tile,null,null,null,'');
    if(b=t.closest('#stage [data-scan]'))return scan();

@@ -103,7 +103,15 @@ export async function loadAll() {
   for (const b of bat) {
     const a = (agg[b.product_id] ||= { q: 0, v: 0, sup: null, supId: null });
     a.q += num(b.current_quantity); a.v += num(b.current_quantity) * num(b.unit_cost);
-    if (!a.sup && b.vendors) { a.sup = b.vendors.vendor_name; a.supId = b.vendor_id; }
+    if (b.vendor_id && b.vendors) {
+      const c = ((a.cnt ||= {})[b.vendor_id] ||= { n: 0, last: '', name: b.vendors.vendor_name });
+      c.n += 1; if ((b.received_date || '') > c.last) c.last = b.received_date || '';
+    }
+  }
+  // the usual supplier is the one that delivered this item most often (newest wins a tie), so one wrong entry cannot change it
+  for (const a of Object.values(agg)) {
+    const best = Object.entries(a.cnt || {}).sort((x, y) => y[1].n - x[1].n || (y[1].last > x[1].last ? 1 : -1))[0];
+    if (best) { a.sup = best[1].name; a.supId = Number(best[0]); }
   }
   // newest forecast per product
   const fcBy = {};
