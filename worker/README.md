@@ -19,3 +19,10 @@ Nothing to configure in the dashboard: `wrangler.jsonc` already has the AI bindi
 node worker/test/worker.test.mjs
 ```
 Uses a fake AI and a fake Supabase check; covers sign-in rules, bad model output, and size limits.
+
+## Voice recording for iPhone (`/api/transcribe`)
+iPhone browsers (Safari and Chrome both use Apple's engine) can only run the built-in speech recognition once per page, then hear nothing. So on iPhone/iPad the app records a short command (it stops by itself after a short silence, at most 10 s), sends it here, and `@cf/openai/whisper-large-v3-turbo` turns it into text. The text then goes through the same rules and confirm steps as typed commands.
+- Same sign-in rule as `/api/understand`; audio up to about 1 MB; not stored by us.
+- The app also sends the company's product names as a hint, so names are spelled right.
+- Android and computers keep using the browser's own recognition. To try the recording path on any device, add `?stt=whisper` to the address.
+- Cost is about US$0.0005 per audio minute; usage shows in the Workers AI dashboard.

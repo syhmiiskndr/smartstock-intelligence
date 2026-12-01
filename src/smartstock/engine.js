@@ -5,7 +5,8 @@ import './voice.css';
 import './skin.css';
 import MARKUP from './markup.js';
 import * as DB from './data.js';
-import { understand } from './llmClient.js';
+import { understand, transcribe } from './llmClient.js';
+import { startRecording, recorderSupported } from './recorder.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl, inspectPhoto, toScanResult } from './aiClient.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
@@ -444,7 +445,37 @@ export function mountVoiceApp(host, opts = {}) {
   /* Phones (iPhone Safari especially) can leave the microphone unavailable right after the app spoke, or never end a
      recognition that heard nothing. So: stop our own voice first, close any earlier recognition, and give up after 9 s of silence. */
   function stopRec(){clearTimeout(recTimer);const r=rec;rec=null;if(r){r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}}
+  /* iPhone: the browser's own recogniser works once and then hears nothing, so record and transcribe on our Worker instead.
+     Add ?stt=whisper to the address to use it on any device (for testing). */
+  const WHISPER=()=>(IOS||/[?&]stt=whisper/.test(location.search))&&S.live&&recorderSupported();
+  let rc=null;
+  const heardNothing=()=>panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Tap the mic and try again.','Tiada suara dikesan. Tekan mikrofon dan cuba lagi.'),ttl:4000});
+  async function listenRecorded(){
+   const seq=++listenSeq;stopRec();if(rc){rc.cancel();rc=null}
+   try{
+    dbg('rec: start');setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel();
+    const r=await startRecording({onAutoStop:()=>{if(rc===r)finishRecorded()}});
+    if(seq!==listenSeq){r.cancel();return}
+    rc=r;
+   }catch(e){dbg('rec: error '+(e&&e.name));setOrb('idle');startHints();rc=null;
+    if(e&&(e.name==='NotAllowedError'||e.name==='SecurityError')){S.micBlocked=true;openCmd(NOMIC())}else heardNothing()}
+  }
+  async function finishRecorded(){
+   const r=rc;if(!r)return;rc=null;
+   setOrb('processing');setHint(L('Understanding…','Memproses…'),true);
+   const out=await r.stop();dbg('rec: stopped, heard='+out.heard+', '+Math.round(out.blob.size/1024)+' KB');
+   if(!out.heard||!out.blob.size){setOrb('idle');startHints();return heardNothing()}
+   const hint=['open home','open stock','open freshness','how much is left',...P.slice(0,20).map(p=>p.name)].join(', ').slice(0,300);
+   const res=await transcribe(out.blob,S.lang,hint);dbg('stt: '+(res.error||('"'+res.text+'"')));
+   setOrb('idle');startHints();
+   if(res.error==='unavailable')return panel({state:L('Voice','Suara'),tone:'bad',title:L('Voice is not available right now. Type your command instead.','Suara tidak tersedia sekarang. Taip arahan anda.'),ttl:6000});
+   if(res.error)return panel({state:L('Voice','Suara'),tone:'bad',title:L('Could not understand the recording. Try again.','Tak dapat memahami rakaman. Cuba lagi.'),ttl:5000});
+   if(!res.text)return heardNothing();
+   setHint('“'+res.text+'”',true);
+   run(res.text,'voice');
+  }
   function listen(){
+   if(WHISPER())return listenRecorded();
    if(!SR||S.micBlocked)return openCmd(S.micBlocked?NOMIC():L('This browser has no speech recognition. Type, or tap a phrase.','Pelayar ini tiada pengecaman suara. Taip atau tekan frasa.'));
    const wasSpeaking=speaking,seq=++listenSeq;dbg('tap: listen (speaking='+wasSpeaking+', ios='+IOS+')');
    try{speechSynthesis.cancel()}catch(e){}
@@ -469,6 +500,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   $('#orb').onclick=()=>{
    const st=$('#orb').dataset.state;
+   if(st==='listening'&&rc){finishRecorded();return}
    if(st==='listening'){listenSeq++;clearTimeout(recTimer);try{rec&&rec.stop()}catch(e){}clearInterval(typing);setOrb('idle');startHints();return}
    if(st==='idle')listen();
   };
@@ -819,7 +851,7 @@ export function mountVoiceApp(host, opts = {}) {
    $('#cmd button[type=submit]').textContent=L('Send','Hantar');
   }
   function setLang(l){
-   if(S.lang===l)return;S.lang=l;S.draft=null;try{rec&&rec.abort()}catch(e){}
+   if(S.lang===l)return;S.lang=l;S.draft=null;try{rec&&rec.abort()}catch(e){}if(rc){rc.cancel();rc=null}
    applyStatic();hidePanel();closeCmd();render(false);startHints();
   }
   track(document,'click',e=>{
@@ -1288,6 +1320,7 @@ export function mountVoiceApp(host, opts = {}) {
       offs.forEach((f) => f());
       clearLive(); clearInterval(hintTimer); stopCam();
       try { rec && rec.abort(); } catch (e) { /* mic not running */ }
+      if (rc) { rc.cancel(); rc = null; }
       root.remove();
     },
   };

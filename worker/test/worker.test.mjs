@@ -26,3 +26,17 @@ r=await call({},{},'GET');ok(r.status===405,'GET -> 405');
 r=await call(null,{},'GET','/app');ok((await r.text())==='asset','other paths go to assets');
 ok(cleanRequest({text:'a'.repeat(999),products}).text.length===240,'text is capped');
 ok(parseReply({intent:'usage',item_id:'a2',qty:'3'},products).qty===3,'object reply and string qty accepted');
+
+// ---- /api/transcribe ----
+const b64=Buffer.from('x'.repeat(900)).toString('base64');
+let stt={calls:0,text:'open stock',throw:false};
+env.AI.run=async(m,o)=>{stt.calls++;stt.model=m;stt.input=o;if(stt.throw)throw new Error('quota');if(o.audio)return {text:stt.text};return {response:ai.reply}};
+r=await call({audio:b64,lang:'ms',hint:'open stock'},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');j=await r.json();
+ok(r.status===200&&j.text==='open stock','transcribe returns text');
+ok(stt.model==='@cf/openai/whisper-large-v3-turbo'&&stt.input.language==='ms'&&stt.input.initial_prompt==='open stock'&&stt.input.audio===b64,'whisper gets audio, language and hint');
+const c0=stt.calls;r=await call({audio:b64},{},'POST','/api/transcribe');ok(r.status===401&&stt.calls===c0,'transcribe needs sign-in, AI not called');
+r=await call({audio:'short'},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===400,'tiny audio rejected');
+r=await call({audio:'A'.repeat(1_400_001)},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===400,'oversized audio rejected');
+r=await call({audio:'not base64 !!!'.repeat(50)},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===400,'non-base64 rejected');
+stt.text='Thank you for watching!';j=await (await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe')).json();ok(j.text==='','phantom sign-off becomes empty');
+stt.text='open home';stt.throw=true;r=await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===502,'AI failure -> 502');stt.throw=false;
