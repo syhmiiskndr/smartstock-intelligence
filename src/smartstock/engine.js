@@ -117,11 +117,12 @@ export function mountVoiceApp(host, opts = {}) {
   const fmErr=m=>{const e=$('#fm-err');if(e){e.textContent=m;if(m)e.scrollIntoView({block:'nearest'})}};
   /* each item has a usual supplier. The form starts on it, follows the item you pick, and asks twice before you choose someone else. */
   const supName=id=>{const v=(S.vendors||[]).find(x=>String(x.id)===String(id));return v?v.name:''};
-  function supplierField(p){
+  function supplierOpts(p){
    const vs=S.vendors||[],usual=p.supId?String(p.supId):'',opt=v=>`<option value="${esc(v.id)}" ${String(v.id)===usual?'selected':''}>${esc(v.name)}</option>`;
    const main=vs.filter(v=>String(v.id)===usual),rest=vs.filter(v=>String(v.id)!==usual);
-   return `<label class="fm-f"><span>${L('Supplier','Pembekal')}</span><select id="fm-vendor">${usual?'':'<option value="">-</option>'}${main.map(opt).join('')}${rest.length?`<optgroup label="${L('Other suppliers','Pembekal lain')}">${rest.map(opt).join('')}</optgroup>`:''}</select></label><p class="fm-warn" id="fm-warn" role="status"></p>`;
+   return `${usual?'':'<option value="">-</option>'}${main.map(opt).join('')}${rest.length?`<optgroup label="${L('Other suppliers','Pembekal lain')}">${rest.map(opt).join('')}</optgroup>`:''}`;
   }
+  const supplierField=p=>`<label class="fm-f"><span>${L('Supplier','Pembekal')}</span><select id="fm-vendor">${supplierOpts(p)}</select></label><p class="fm-warn" id="fm-warn" role="status"></p>`;
   function supplierWarn(){
    const it=prod($('#fm-item').value),sel=$('#fm-vendor'),w=$('#fm-warn');if(!it||!sel||!w)return false;
    const odd=!!(it.supId&&sel.value&&String(sel.value)!==String(it.supId));
@@ -131,7 +132,7 @@ export function mountVoiceApp(host, opts = {}) {
   function bindSupplierField(){
    const it=$('#fm-item'),sel=$('#fm-vendor');if(!it||!sel)return;
    S.supOk=null;
-   it.addEventListener('change',()=>{const p=prod(it.value);if(p&&p.supId)sel.value=String(p.supId);const c=$('#fm-cost');if(c&&p&&p.cost)c.value=String(Math.round(p.cost*100)/100);S.supOk=null;supplierWarn()});
+   it.addEventListener('change',()=>{const p=prod(it.value);if(p)sel.innerHTML=supplierOpts(p);const c=$('#fm-cost');if(c&&p&&p.cost)c.value=String(Math.round(p.cost*100)/100);S.supOk=null;supplierWarn()});
    sel.addEventListener('change',()=>{S.supOk=null;supplierWarn()});
   }
   /* first tap on Receive with an unusual supplier only shows the warning; the same choice tapped again goes through */
