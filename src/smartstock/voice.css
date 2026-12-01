@@ -456,8 +456,9 @@
 /* phone */
 @media(max-width:640px){
   /* the dock is only as wide as its icons (staff has 3 pages); with many pages (owner) it grows to the screen width and the icons scroll sideways, the mic orb always stays in view */
-  #ss-root .dock{left:50%;right:auto;width:-moz-fit-content;width:fit-content;max-width:calc(100vw - 16px);transform:translateX(-50%);gap:8px;padding:8px 10px;border-radius:26px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
-  #ss-root #dockitems{flex:0 1 auto;min-width:0;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:10px 8px 12px;margin:-10px -8px -12px;scroll-snap-type:x mandatory;scroll-padding-inline:8px}
+  #ss-root .dock{left:50%;right:auto;width:-moz-fit-content;width:fit-content;max-width:calc(100vw - 16px);transform:translateX(-50%);gap:8px;padding:8px 10px;border-radius:26px;overflow:hidden;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #ss-root .dk.on::before{bottom:-6px;width:4px;height:4px;margin-left:-2px}
+  #ss-root #dockitems{flex:0 1 auto;min-width:0;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:10px 8px 12px 10px;margin:-10px -8px -12px -10px;scroll-snap-type:x mandatory;scroll-padding-left:10px;scroll-padding-right:8px}
   #ss-root #dockitems::-webkit-scrollbar{display:none}
   #ss-root .dk{flex:none;width:46px;height:46px;border-radius:14px;scroll-snap-align:start}
   #ss-root .dk svg{width:22px;height:22px}
