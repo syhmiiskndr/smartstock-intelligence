@@ -455,13 +455,10 @@
 
 /* phone */
 @media(max-width:640px){
-  /* the dock fills the width, the icons scroll sideways, the mic orb always stays in view */
-  #ss-root .dock{left:8px;right:8px;width:auto;max-width:none;transform:none;gap:8px;padding:8px 10px;border-radius:26px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
-  #ss-root #dockitems{flex:1;min-width:0;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:10px 8px 12px;margin:-10px -8px -12px}
+  /* the dock is only as wide as its icons (staff has 3 pages); with many pages (owner) it grows to the screen width and the icons scroll sideways, the mic orb always stays in view */
+  #ss-root .dock{left:50%;right:auto;width:-moz-fit-content;width:fit-content;max-width:calc(100vw - 16px);transform:translateX(-50%);gap:8px;padding:8px 10px;border-radius:26px;bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+  #ss-root #dockitems{flex:0 1 auto;min-width:0;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:none;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;padding:10px 8px 12px;margin:-10px -8px -12px}
   #ss-root #dockitems::-webkit-scrollbar{display:none}
-  /* few icons (staff): centre them. Auto margins centre without making the first icon unreachable when they overflow */
-  #ss-root #dockitems>.dk:first-child{margin-left:auto}
-  #ss-root #dockitems>.dk:last-child{margin-right:auto}
   #ss-root .dk{flex:none;width:46px;height:46px;border-radius:14px}
   #ss-root .dk svg{width:22px;height:22px}
   #ss-root #orb{width:46px;height:46px}
