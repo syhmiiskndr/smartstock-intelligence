@@ -71,8 +71,10 @@ export function mountVoiceApp(host, opts = {}) {
   const pn=p=>L(p.en,p.name);
   const U=u=>u==='biji'?L('pcs','biji'):u;
   const uw=u=>S.lang==='ms'?{kg:'kilo',L:'liter',biji:'biji'}[u]:{kg:'kg',L:'litres',biji:'pieces'}[u];
-  const S=store.S||(store.S=(()=>{const S={
-   role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{try{return localStorage.getItem('ss-voice-out')!=='off'}catch(e){return true}})(),
+  const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+  const S=store.S||(store.S=(()=>{
+  const S={
+   role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
    audit:[],fresh:{res:null,scanning:false,n:0},rid:1
   };
@@ -367,13 +369,16 @@ export function mountVoiceApp(host, opts = {}) {
   }
   /* spoken replies: only for answers to something the person said (not for taps), in the app language */
   let speaking=false;
+  /* debug strip for phones: open the app with ?voicedebug=1 to see what the microphone reports */
+  const DEBUG=/[?&]voicedebug=1/.test(location.search);let dbgLines=[];
+  function dbg(m){if(!DEBUG)return;dbgLines=[...dbgLines.slice(-7),new Date().toLocaleTimeString('en-GB')+' '+m];let el=document.getElementById('voicedbg');if(!el){el=document.createElement('pre');el.id='voicedbg';el.style.cssText='position:fixed;left:6px;right:6px;bottom:84px;z-index:99999;margin:0;padding:6px 8px;border-radius:10px;background:rgba(0,0,0,.82);color:#DDF35B;font:11px/1.35 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none';document.body.appendChild(el)}el.textContent=dbgLines.join('\n')}
   let voices=[];try{voices=speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{voices=speechSynthesis.getVoices()}}catch(e){}
   function say(txt){
    if(!S.voiceOut||!txt)return;
    try{
     const lang=S.lang==='ms'?'ms-MY':'en-US',lc=lang.toLowerCase(),pre=lc.slice(0,2);
     const v=voices.find(x=>x.lang.replace('_','-').toLowerCase()===lc)||voices.find(x=>x.lang.toLowerCase().startsWith(pre));
-    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang=lang;if(v)u.voice=v;speaking=true;u.onend=u.onerror=()=>{speaking=false};speechSynthesis.speak(u);
+    speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(String(txt));u.lang=lang;if(v)u.voice=v;speaking=true;dbg('speak: '+String(txt).slice(0,30));u.onend=u.onerror=()=>{speaking=false;dbg('speak ended')};speechSynthesis.speak(u);
    }catch(e){}
   }
   function panel(o){
@@ -441,7 +446,7 @@ export function mountVoiceApp(host, opts = {}) {
   function stopRec(){clearTimeout(recTimer);const r=rec;rec=null;if(r){r.onstart=r.onresult=r.onerror=r.onend=null;try{r.abort()}catch(e){}}}
   function listen(){
    if(!SR||S.micBlocked)return openCmd(S.micBlocked?NOMIC():L('This browser has no speech recognition. Type, or tap a phrase.','Pelayar ini tiada pengecaman suara. Taip atau tekan frasa.'));
-   const wasSpeaking=speaking,seq=++listenSeq;
+   const wasSpeaking=speaking,seq=++listenSeq;dbg('tap: listen (speaking='+wasSpeaking+', ios='+IOS+')');
    try{speechSynthesis.cancel()}catch(e){}
    speaking=false;stopRec();
    const begin=()=>{
@@ -449,17 +454,17 @@ export function mountVoiceApp(host, opts = {}) {
     try{
      const me=rec=new SR();me.lang=S.lang==='ms'?'ms-MY':'en-US';me.interimResults=true;me.maxAlternatives=1;
      let final='',got=false;
-     const giveUp=()=>{if(rec!==me||got)return;got=true;stopRec();setOrb('idle');startHints();panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Tap the mic and try again.','Tiada suara dikesan. Tekan mikrofon dan cuba lagi.'),ttl:4000})};
-     me.onstart=()=>{setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel();clearTimeout(recTimer);recTimer=setTimeout(giveUp,9000)};
-     me.onresult=e=>{clearTimeout(recTimer);let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}setHint('“'+t+'”',true)};
-     me.onerror=e=>{clearTimeout(recTimer);got=true;setOrb('idle');startHints();
+     const giveUp=()=>{if(rec!==me||got)return;dbg('gave up after 9 s');got=true;stopRec();setOrb('idle');startHints();panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Tap the mic and try again.','Tiada suara dikesan. Tekan mikrofon dan cuba lagi.'),ttl:4000})};
+     me.onstart=()=>{dbg('onstart');setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel();clearTimeout(recTimer);recTimer=setTimeout(giveUp,9000)};
+     me.onresult=e=>{clearTimeout(recTimer);let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}dbg('result: '+t+(final?' [final]':''));setHint('“'+t+'”',true)};
+     me.onerror=e=>{dbg('error: '+e.error);clearTimeout(recTimer);got=true;setOrb('idle');startHints();
       if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){S.micBlocked=true;openCmd(NOMIC())}
       else if(e.error==='no-speech')panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Try again.','Tiada suara dikesan. Cuba lagi.'),ttl:4000});};
-     me.onend=()=>{clearTimeout(recTimer);if($('#orb').dataset.state==='listening'){setOrb('idle');startHints()}if(final&&!got){got=true;setOrb('processing');setTimeout(()=>{setOrb('idle');run(final,'voice');startHints()},300)}};
-     me.start();
+     me.onend=()=>{dbg('onend (final='+(final?'yes':'no')+')');clearTimeout(recTimer);if($('#orb').dataset.state==='listening'){setOrb('idle');startHints()}if(final&&!got){got=true;setOrb('processing');setTimeout(()=>{setOrb('idle');run(final,'voice');startHints()},300)}};
+     dbg('start()');me.start();
     }catch(err){S.micBlocked=true;openCmd(NOMIC())}
    };
-   if(wasSpeaking){setOrb('listening');setHint(L('Listening…','Mendengar…'),true);setTimeout(begin,350)} // let the phone hand the microphone back
+   if(wasSpeaking&&!IOS){setOrb('listening');setHint(L('Listening…','Mendengar…'),true);setTimeout(begin,350)} // let the phone hand the microphone back
    else begin();
   }
   $('#orb').onclick=()=>{
