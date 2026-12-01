@@ -723,3 +723,27 @@
 #ss-root .lg-ggl{height:48px;border-radius:16px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:#fff;font:600 15px var(--font);display:flex;align-items:center;justify-content:center;gap:10px;cursor:pointer;transition:background .2s,transform .15s}
 #ss-root .lg-ggl:hover{background:rgba(255,255,255,.12)}#ss-root .lg-ggl:active{transform:scale(.98)}
 #ss-root .lg-ggl:disabled{opacity:.6;pointer-events:none}
+
+/* ---- spacing scale: 8 / 12 / 16 / 24 (use these, not one-off pixel values) ---- */
+#ss-root{--sp-1:8px;--sp-2:12px;--sp-3:16px;--sp-4:24px}
+/* stock page: actions in one grid, alert on its own line, filter row */
+#ss-root .st-acts{display:flex;flex-wrap:wrap;gap:var(--sp-2);margin-top:var(--sp-3)}
+#ss-root .st-alert{display:flex;align-items:center;justify-content:space-between;gap:var(--sp-2);margin-top:var(--sp-3);padding:var(--sp-1) var(--sp-1) var(--sp-1) var(--sp-3);border-radius:999px;background:rgba(255,69,58,.12);color:var(--bad);font-weight:600}
+#ss-root .st-filter{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:var(--sp-2) var(--sp-3);margin-top:var(--sp-4)}
+#ss-root .st-filter .legend{margin:0;gap:var(--sp-1) var(--sp-3);flex-wrap:wrap}
+#ss-root .rings{margin-top:var(--sp-3)}
+#ss-root .task-more{align-self:flex-start;margin-top:var(--sp-1)}
+/* forms in the pop-up card: fields scroll, buttons stay put and are never cut off */
+#ss-root .panel:has(.fm){display:flex;flex-direction:column;gap:0}
+#ss-root .panel:has(.fm)>*{flex:none}
+#ss-root .panel:has(.fm)>.fm{flex:1 1 auto;min-height:0;max-height:none;margin-top:var(--sp-3);padding:2px 2px var(--sp-1);gap:var(--sp-2)}
+#ss-root .panel:has(.fm)>.p-actions{margin-top:var(--sp-3);padding-top:var(--sp-3);border-top:1px solid var(--line);gap:var(--sp-2)}
+#ss-root .panel:has(.fm)>.p-actions .btn{flex:1}
+#ss-root .fm-f{gap:6px}
+@media(max-width:640px){
+  #ss-root .st-acts{display:grid;grid-template-columns:1fr 1fr}
+  #ss-root .st-acts .btn{padding-inline:var(--sp-2);text-align:center}
+  #ss-root .panel{max-height:calc(100dvh - 200px - env(safe-area-inset-bottom,0px))}
+}
+#ss-root .fm-warn{display:none;margin:calc(-1*var(--sp-1)) 0 0;padding:var(--sp-1) var(--sp-2);border-radius:12px;background:rgba(255,159,10,.14);color:var(--warn);font-size:13px;line-height:1.4}
+#ss-root .fm-warn.on{display:block}

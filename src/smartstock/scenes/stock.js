@@ -14,12 +14,12 @@ export default function stockScene(api) {
    S.pulse=null;
    const meta=api.canFin()?`${P.length} ${L('items','item')} · ${rm0(stockValue())}`:`${P.length} ${L('items','item')}`;
    return `${sh(L('Stock','Stok'),meta)}
-   ${S.live?`<div class="row" style="margin-top:14px;flex-wrap:wrap"><button class="btn add-btn" data-pp="recv">${L('Receive stock','Terima stok')}</button>${api.isMgr()?`<button class="btn add-btn" data-pp="addprod">+ ${L('Add item','Tambah item')}</button><button class="btn" data-pp="count">${L('Stock count','Kiraan stok')}</button><button class="btn" data-pp="manage">${L('Manage items','Urus item')}</button>`:''}</div>
-   ${api.isMgr()&&S.expired&&S.expired.n?`<div class="row" style="margin-top:10px;align-items:center"><span class="pill bad">${S.expired.n} ${L('expired batch'+(S.expired.n>1?'es':''),'kelompok luput')}${api.canFin()?' · '+rm0(S.expired.value):''}</span><button class="btn" data-pp="wexp">${L('Write off','Tulis-off')}</button></div>`:''}`:''}
-   <div class="row" style="align-items:center;justify-content:space-between;margin-top:18px"><div class="seg" role="group" aria-label="${L('Filter','Tapis')}">
+   ${S.live?`<div class="st-acts"><button class="btn add-btn" data-pp="recv">${L('Receive stock','Terima stok')}</button>${api.isMgr()?`<button class="btn add-btn" data-pp="addprod">+ ${L('Add item','Tambah item')}</button><button class="btn" data-pp="count">${L('Stock count','Kiraan stok')}</button><button class="btn" data-pp="manage">${L('Manage items','Urus item')}</button>`:''}</div>
+   ${api.isMgr()&&S.expired&&S.expired.n?`<div class="st-alert"><span>${S.expired.n} ${L('expired batch'+(S.expired.n>1?'es':''),'kelompok luput')}${api.canFin()?' · '+rm0(S.expired.value):''}</span><button class="btn" data-pp="wexp">${L('Write off','Tulis-off')}</button></div>`:''}`:''}
+   <div class="st-filter"><div class="seg" role="group" aria-label="${L('Filter','Tapis')}">
     <button data-filter="all" aria-pressed="${f==='all'}">${L('All','Semua')}</button><button data-filter="low" aria-pressed="${f==='low'}">${L('Low','Rendah')} ${ln}</button><button data-filter="exp" aria-pressed="${f==='exp'}">${L('Expiring','Luput')} ${en}</button></div>
-    <div class="legend" style="margin:0"><span><i style="background:var(--r-stock)"></i>${L('Healthy','Baik')}</span><span><i style="background:var(--r-cover)"></i>${L('Expiring','Hampir luput')}</span><span><i style="background:var(--r-crit)"></i>${L('Low stock','Stok rendah')}</span></div></div>
-   <div class="rings" style="margin-top:18px">${items}</div>
+    <div class="legend"><span><i style="background:var(--r-stock)"></i>${L('Healthy','Baik')}</span><span><i style="background:var(--r-cover)"></i>${L('Expiring','Hampir luput')}</span><span><i style="background:var(--r-crit)"></i>${L('Low stock','Stok rendah')}</span></div></div>
+   <div class="rings">${items}</div>
    <p class="demo-note">${L('The bar shows stock level. The tick marks the minimum. Tap an item for details.','Bar tunjuk paras stok. Tanda ialah minimum. Tekan item untuk butiran.')}</p>`;
   }
 
