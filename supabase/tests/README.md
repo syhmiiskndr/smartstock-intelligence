@@ -11,3 +11,6 @@ spoilage risk, draft purchase orders (no duplicates, approve/reject, no vendor, 
 tasks (writes only through functions), the manager-only activity feed (stock, changes with old/new values, completed tasks, paging) and company isolation.
 `0009_autonomy_and_settings.sql` runs after 0008; `07_autonomy_settings.sql` checks that only the owner can change rules (bad keys/values refused), suggest/draft/auto purchasing,
 per-order limit and daily cap, auto-orders attributed to SmartStock AI and never duplicated, and the low-stock / expiry alert switches.
+`0010_recipes.sql` runs after 0009; `08_recipes.sql` checks per-company recipes: only owner/admin save or delete (staff and direct inserts are refused),
+duplicate names per company, editing replaces the ingredient list, `use_recipe()` is all or nothing (one short ingredient = nothing taken) and writes FEFO usage
+with the note "Recipe: <name> x<times>", and another company cannot see, use, edit or point a recipe at products it does not own.

@@ -66,7 +66,7 @@ export async function loadAll() {
   try { await supabase.rpc('generate_tasks'); } catch (e) { /* ignore */ }
   const todayISO = new Date().toISOString().slice(0, 10);
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ] = await Promise.all([
+  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ, recipesQ] = await Promise.all([
     supabase.from('profiles').select('user_id, full_name, role, company_id, is_active, email'),
     supabase.from('companies').select('*'),
     supabase.from('product_overview').select('*').order('product_name'),
@@ -88,6 +88,9 @@ export async function loadAll() {
     supabase.from('forecasts').select('*').not('forecast_date', 'is', null).order('generated_at', { ascending: false }).limit(300),
     supabase.rpc('daily_metrics', { p_days: 120 }),
     supabase.from('tasks').select('*').or(`status.eq.open,and(status.eq.done,done_at.gte.${startOfToday.toISOString()})`).order('created_at', { ascending: false }).limit(120),
+    // company recipes (migration 0010); before that migration exists this just comes back empty
+    supabase.from('recipes').select('recipe_id, recipe_name, servings, notes, recipe_ingredients(product_id, quantity, products(unit_of_measure))')
+      .is('deleted_at', null).order('recipe_name'),
   ]);
   const prof = orThrow(profiles), comp = orThrow(companies), ov = orThrow(overview), bat = orThrow(batches),
     tx = orThrow(txs), ws = orThrow(wastes), vend = orThrow(vendors);
@@ -230,8 +233,15 @@ export async function loadAll() {
   const vendorsOut = vend.map((v) => ({ id: v.vendor_id, name: v.vendor_name, contact: v.contact_person_name || '', phone: v.phone_number || '',
     lead: v.lead_time_days == null ? 2 : v.lead_time_days, items: [...(items[v.vendor_id] || [])] }));
 
+  // recipes: ingredient product ids become the app's product ids; quantity stays in the product's own unit
+  const recipes = (recipesQ.data || []).map((r) => ({
+    id: r.recipe_id, name: r.recipe_name, servings: num(r.servings) || 1, notes: r.notes || '',
+    items: (r.recipe_ingredients || []).filter((i) => pid[i.product_id])
+      .map((i) => ({ p: pid[i.product_id].id, qty: num(i.quantity), uom: (i.products && i.products.unit_of_measure) || 'kg' })),
+  }));
+
   return {
-    vendors: vendorsOut, requests, orders, alerts, expired,
+    vendors: vendorsOut, recipes, requests, orders, alerts, expired,
     me: { id: user.id, companyId: meRow.company_id, name: meRow.full_name || 'You', role: meRow.role, company: (comp[0] && comp[0].company_name) || '', isDemo: !!(comp[0] && comp[0].is_demo) },
     products, use, series, moves, waste, daily, tasks,
     rules: {
@@ -284,6 +294,11 @@ export const receivePO = (id) => rpc('receive_purchase_order', { p_po: id });
 export const cancelPO = (id) => rpc('cancel_purchase_order', { p_po: id });
 
 /* ---- stock count and alerts ---- */
+/* recipes: anyone in the company can cook one (all or nothing, oldest stock first); only owner/admin save or delete */
+export const useRecipe = (id, times = 1) => rpc('use_recipe', { p_recipe: id, p_times: times });
+export const saveRecipe = (v) => rpc('save_recipe', { p_recipe: v.id || null, p_name: v.name, p_servings: v.servings || 1,
+  p_items: v.items.map((i) => ({ product_id: Number(i.p), quantity: i.qty })), p_notes: v.notes || null });
+export const deleteRecipe = (id) => rpc('delete_recipe', { p_recipe: id });
 export const adjust = (p, counted, reason) => rpc('adjust_stock', { p_product: p.dbId, p_counted: counted, p_reason: reason || 'stock count' });
 /* owner only; keys are the database column names, e.g. { autonomy: 'auto', auto_order_limit: 150 } */
 export const updateSettings = (patch) => rpc('update_settings', { p_patch: patch });

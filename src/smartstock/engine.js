@@ -9,6 +9,7 @@ import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
 import { smartScan, targetCheck, targetMessage } from './visionFlow.js';
+import { pickRecipe, recipeTimes, recipeLines } from './recipes.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
@@ -43,6 +44,7 @@ export function mountVoiceApp(host, opts = {}) {
    box:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
    coin:'M12 3v18M16.500 7H10a3 3 0 000 6h4a3 3 0 010 6H7.500',
    leaf:'M5 19C5 10 11 4 20 4c0 9-6 15-15 15zM5 19l8-8',
+   book:'M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2V5zM4 21a2 2 0 0 1 2-2h13M8 7h7M8 11h5',
    check:'M20 6L9 17l-5-5',
    users:'M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M9.500 10a3.500 3.500 0 100-7 3.500 3.500 0 000 7M21 20v-2a4 4 0 00-3-3.900M16 3.100a3.500 3.500 0 010 6.800',
    grid:'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -101,7 +103,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function applyData(d){
    P.length=0;P.push(...d.products);
-   Object.assign(S,{daily:d.daily,use:d.use,series:d.series,moves:d.moves,waste:d.waste,requests:d.requests,orders:d.orders,tasks:d.tasks||[],live:true,me:d.me,team:d.team,vendors:d.vendors,expired:d.expired});
+   Object.assign(S,{daily:d.daily,use:d.use,series:d.series,moves:d.moves,waste:d.waste,requests:d.requests,orders:d.orders,tasks:d.tasks||[],recipes:d.recipes||[],live:true,me:d.me,team:d.team,vendors:d.vendors,expired:d.expired});
    Object.assign(S.rules,d.rules);
    if(!P.some(p=>p.id===S.pl.sel)){S.pl.sel=P[0]?P[0].id:null;S.pl.used={}}
    S.alerts=d.alerts;S.notes=S.notes.filter(n=>!n.db).concat(d.alerts.map(alertNote).filter(Boolean));updateBell();
@@ -262,6 +264,25 @@ export function mountVoiceApp(host, opts = {}) {
     fmPanel({state:L('Edit supplier','Edit pembekal'),title:v0.name,cta:L('Save','Simpan'),done:L('Supplier updated','Pembekal dikemas kini'),
      html:FM('name',L('Supplier name','Nama pembekal'),'text','',v0.name)+FM('contact',L('Contact person','Orang untuk dihubungi'),'text','',v0.contact)+FM('phone',L('Phone','Telefon'),'tel','',v0.phone)+FM('lead',L('Delivery time (days)','Masa penghantaran (hari)'),'number','',String(v0.lead)),
      check:v=>v.name?'':L('Enter the supplier name.','Masukkan nama pembekal.'),run:v=>DB.updateVendor(v0.id,v)});
+   }else if((k==='addrecipe'||k==='editrecipe')&&mgr){
+    const r0=k==='editrecipe'?(S.recipes||[]).find(x=>String(x.id)===arg):null;if(k==='editrecipe'&&!r0)return;
+    const had=Object.fromEntries(((r0&&r0.items)||[]).map(i=>[i.p,i.qty]));
+    fmPanel({state:r0?L('Edit recipe','Edit resipi'):L('New recipe','Resipi baru'),title:r0?r0.name:L('Add a recipe','Tambah resipi'),
+     body:L('Fill in only the items this recipe uses, in each item\'s own unit (500 g in a kg item = 0.5).','Isi item yang digunakan sahaja, dalam unit item itu (500 g untuk item kg = 0.5).'),
+     cta:L('Save','Simpan'),done:r0?L('Recipe updated','Resipi dikemas kini'):L('Recipe added','Resipi ditambah'),
+     html:FM('name',L('Recipe name','Nama resipi'),'text',L('Banana cake','Kek pisang'),r0?r0.name:'')+FM('servings',L('Makes how many?','Untuk berapa?'),'number','1',r0?String(r0.servings):'1')
+      +FM('notes',L('Notes (optional)','Nota (pilihan)'),'text','',r0?r0.notes:'')
+      +P.map(x=>FM('r-'+x.id,`${esc(pn(x))} (${U(x.unit)})`,'number','',had[x.id]!=null?String(had[x.id]):'')).join(''),
+     check:v=>!v.name?L('Enter the recipe name.','Masukkan nama resipi.'):!(Number(v.servings)>0)?L('Makes how many must be above zero.','Bilangan mesti lebih daripada sifar.')
+      :P.some(x=>Number(v['r-'+x.id])<0)?L('Amounts cannot be negative.','Jumlah tidak boleh negatif.'):P.some(x=>Number(v['r-'+x.id])>0)?'':L('Enter at least one item amount.','Masukkan sekurang-kurangnya satu jumlah item.'),
+     run:v=>DB.saveRecipe({id:r0?r0.id:null,name:v.name,servings:Number(v.servings),notes:v.notes,items:P.filter(x=>Number(v['r-'+x.id])>0).map(x=>({p:x.id,qty:Number(v['r-'+x.id])}))})});
+   }else if(k==='delrecipe'&&mgr){
+    const r=(S.recipes||[]).find(x=>String(x.id)===arg);if(!r)return;
+    panel({state:L('Remove','Buang'),tone:'warn',title:L(`Remove ${r.name}?`,`Buang ${r.name}?`),body:L('Stock already used for it keeps its history.','Stok yang telah digunakan kekal dalam sejarah.'),persist:true,
+     actions:[{label:L('Cancel','Batal'),fn:hidePanel},{label:L('Remove','Buang'),kind:'ok',fn:()=>ppDone(DB.deleteRecipe(r.id),L('Recipe removed','Resipi dibuang'))}]});
+   }else if(k==='cookrecipe'||k==='recipetarget'){
+    const r=(S.recipes||[]).find(x=>String(x.id)===arg);if(!r)return;
+    recipeFlow(r,1,'',k==='cookrecipe');
    }else if(k==='recvpo'&&mgr){
     ppDone(DB.receivePO(Number(arg)),L('Order received. Stock updated.','Order diterima. Stok dikemas kini.'));
    }else if(k==='cancelpo'&&mgr){
@@ -278,7 +299,7 @@ export function mountVoiceApp(host, opts = {}) {
   const isOwner=()=>S.role==='owner';
   const isMgr=()=>S.role==='owner'||S.role==='admin';
   const canFin=()=>S.role==='owner'||(S.role==='admin'&&!!S.rules.adminFinance);
-  const ALLOW={owner:['home','analytics','stock','cost','fresh','ops','people','audit','rules'],admin:['home','stock','fresh','ops','people','audit'],staff:['home','stock','fresh']};
+  const ALLOW={owner:['home','analytics','stock','cost','fresh','recipes','ops','people','audit','rules'],admin:['home','stock','fresh','recipes','ops','people','audit'],staff:['home','stock','fresh','recipes']};
   const allowed=sc=>(ALLOW[S.role]||[]).includes(sc)||(sc==='cost'&&canFin());
   const who=()=>S.me?S.me.name:'';
   const roleName=r=>r==='owner'?L('Owner','Pemilik'):r==='admin'?'Admin':L('Staff','Staf');
@@ -433,7 +454,7 @@ export function mountVoiceApp(host, opts = {}) {
   });
 
   /* petals */
-  const NAVALL=[['home','Home','Utama','home'],['analytics','Analytics','Analitik','trend'],['stock','Stock','Stok','box'],['cost','Cost','Kos','coin'],['fresh','Fresh','Segar','leaf'],['ops','Approve','Lulus','check'],['people','People','Orang','users'],['audit','Activity','Aktiviti','clock'],['rules','Rules','Tetapan','sliders']];
+  const NAVALL=[['home','Home','Utama','home'],['analytics','Analytics','Analitik','trend'],['stock','Stock','Stok','box'],['cost','Cost','Kos','coin'],['fresh','Fresh','Segar','leaf'],['recipes','Recipes','Resipi','book'],['ops','Approve','Lulus','check'],['people','People','Orang','users'],['audit','Activity','Aktiviti','clock'],['rules','Rules','Tetapan','sliders']];
   const navList=()=>NAVALL.filter(n=>allowed(n[0]));
 
   function openMenu(){closeCmd();$('#petals').classList.add('open');$('#scrim').hidden=false;$('#b-menu').setAttribute('aria-pressed','true')}
@@ -569,7 +590,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   const V={usage:/\b(guna|digunakan|used|use|potong|keluarkan|pakai|dipakai)\b/,receive:/\b(terima|receive|received|receiving|masuk|tambah|restock|arrived|delivered|delivery|sampai)\b/,order:/\b(order|tempah|pesan|beli|purchase)\b/,waste:/\b(buang|membuang|dibuang|buangkan|campak|waste|wasted|rosak|basi|spoiled|threw|throw|thrown|dumped)\b/};
   const YES=/\b(ya|yes|betul|ok|okay|confirm|setuju|boleh|sahkan|correct)\b/, NO=/\b(tak|tidak|no|batal|cancel|salah|ulang)\b/;
-  const NAVR=[['analytics',/\b(analytics|analitik|analisis|analysis|trend|graf|chart|ramalan|forecast)\b/],['home',/\b(utama|home|dashboard|balik|mula)\b/],['stock',/\b(stok|stock|produk|product|inventori|inventory|barang)\b/],['cost',/\b(kos|cost|kewangan|belanja)\b/],
+  const NAVR=[['recipes',/\b(recipes|resipi)\b/],['analytics',/\b(analytics|analitik|analisis|analysis|trend|graf|chart|ramalan|forecast)\b/],['home',/\b(utama|home|dashboard|balik|mula)\b/],['stock',/\b(stok|stock|produk|product|inventori|inventory|barang)\b/],['cost',/\b(kos|cost|kewangan|belanja)\b/],
    ['fresh',/\b(segar|fresh|freshness|kesegaran|imbas|scan|sisa|waste)\b/],['ops',/\b(lulus|kelulusan|approve|approval|approvals|tindakan|operasi|operations)\b/],['rules',/\b(rules|automation|settings|tetapan|automasi|peraturan)\b/],['people',/\b(pasukan|team|staf|staff|pembekal|supplier|suppliers|orang|people)\b/]];
   const navName=id=>{const n=NAVALL.find(x=>x[0]===id);return n?L(n[1],n[2]).toLowerCase():id};
   const INTENT={order:['Order','Order'],usage:['Use stock','Guna stok'],receive:['Receive stock','Terima stok'],waste:['Report waste','Lapor sisa']};
@@ -582,6 +603,39 @@ export function mountVoiceApp(host, opts = {}) {
      speak:L(`${pn(p)}: ${fq(p.qty)} ${U(p.unit)} left. Lasts ${eta(p)}${low?'. This is low.':'.'}`,`${pn(p)}: baki ${fq(p.qty)} ${U(p.unit)}. Cukup untuk ${eta(p)}${low?'. Stok rendah.':'.'}`),
      facts:[[L('lasts about','cukup untuk'),eta(p)],[L('reorder at','order semula pada'),`${p.reorder} ${U(p.unit)}`]],
      chips:low&&isMgr()?[{label:L('Order ','Order ')+suggest(p)+' '+U(p.unit),say:orderSay(p)}]:[{label:L('Open details','Buka butiran'),fn:()=>{S.filter='all';go('stock');setTimeout(()=>openDetail(item),500)}}],ttl:12000});
+  }
+
+  /* recipes: words that mean "make this recipe" */
+  const RV=/\b(make|making|bake|cook|prepare|recipe|resipi|buat|masak|bakar|sediakan|nak buat)\b/;
+  const fruitOf=p=>p?fruitWord(norm(p.en+' '+p.name)):'';
+  /* show a recipe's amounts; useNow = the person said "use"/"guna", so go straight to the confirm step */
+  function recipeFlow(r,times,text,useNow){
+   const lines=recipeLines(r,times,P), tag=`${r.name}${times>1?' x'+times:''}`;
+   const amt=l=>l.grams&&l.grams<1000?`${Math.round(l.grams)} g`:`${fq(l.need)} ${l.uom==='pcs'?L('pcs','biji'):l.uom}`;
+   const facts=lines.slice(0,6).map(l=>[l.p?pn(l.p):L('(removed item)','(item dibuang)'),amt(l)+(l.short?L(' · short',' · tak cukup'):'')]);
+   const short=lines.filter(l=>l.short);
+   const useChip={label:L('Use stock for this recipe','Guna stok untuk resipi ini'),fn:()=>confirmRecipe(r,times,lines)};
+   if(text)log(text,L('Recipe','Resipi'),useNow?L('Awaiting confirmation','Menunggu pengesahan'):L('Shown','Dipaparkan'));
+   if(useNow)return confirmRecipe(r,times,lines,text);
+   // fruit sold by weight can be checked with the camera: the first one becomes the Fresh page target
+   const fruits=lines.filter(l=>l.grams>0&&fruitOf(l.p));
+   const target=l=>{const F=S.fresh;F.target={kg:l.grams/1000,item:l.item,fruit:fruitOf(l.p),recipe:tag};F.expect=fruitOf(l.p);F.res=null;go('fresh')};
+   if(fruits.length)target(fruits[0]);
+   const title=fruits.length?L(`${tag}: weigh ${Math.round(fruits[0].grams)} g ${fruitOf(fruits[0].p)}. Tap Scan and take the photo.`,`${tag}: timbang ${Math.round(fruits[0].grams)} g ${fruitOf(fruits[0].p)}. Tekan Imbas dan ambil gambar.`)
+    :L(`${tag} needs:`,`${tag} perlukan:`);
+   return panel({state:L('Recipe','Resipi'),tone:short.length?'warn':'ok',said:text,title,facts,
+    body:short.length?L(`Not enough ${short.map(l=>l.p?pn(l.p):'?').join(', ')} in stock.`,`Stok ${short.map(l=>l.p?pn(l.p):'?').join(', ')} tidak cukup.`):'',
+    chips:[...fruits.slice(1,3).map(l=>({label:L('Check ','Semak ')+pn(l.p),fn:()=>target(l)})),...(short.length?[]:[useChip])],persist:true});
+  }
+  function confirmRecipe(r,times,lines,text){
+   const short=lines.filter(l=>l.short), tag=`${r.name}${times>1?' x'+times:''}`;
+   if(short.length)return panel({state:L('Recipe','Resipi'),tone:'bad',said:text,title:L(`Not enough stock for ${tag}`,`Stok tidak cukup untuk ${tag}`),
+    facts:short.slice(0,6).map(l=>[l.p?pn(l.p):'?',`${fq(l.have)} / ${fq(l.need)} ${l.uom}`]),body:L('Nothing was taken out.','Tiada stok dikeluarkan.'),ttl:12000});
+   if(!S.live)return panel({state:L('Recipe','Resipi'),tone:'warn',title:L('Sign in to use stock for a recipe.','Log masuk untuk guna stok resipi.'),ttl:6000});
+   return panel({state:L('Use stock','Guna stok'),said:text,title:L(`Take out the stock for ${tag}?`,`Keluarkan stok untuk ${tag}?`),
+    facts:lines.slice(0,6).map(l=>[pn(l.p),`${fq(l.need)} ${l.uom}`]),persist:true,
+    actions:[{label:L('Yes, take it out','Ya, keluarkan'),kind:'ok',fn:()=>{hidePanel();dbw(()=>DB.useRecipe(r.id,times).then(()=>notify('ok',L('Recipe stock used','Stok resipi digunakan'),tag)))}},
+             {label:L('Cancel','Batal'),fn:hidePanel}]});
   }
 
   function run(raw,src){
@@ -624,6 +678,15 @@ export function mountVoiceApp(host, opts = {}) {
      const F=S.fresh;F.target={kg:q.n,item,fruit:fw||(item?norm(prod(item).en||prod(item).name):'')};F.expect=fw;F.res=null;
      log(text,L('Recipe target','Sasaran resipi'),L('Set','Ditetapkan'));go('fresh');
      return panel({state:L('Recipe target','Sasaran resipi'),tone:'ok',said:text,title:L(`Target ${Math.round(q.n*1000)} g ${F.target.fruit}. Tap Scan and take the photo.`,`Sasaran ${Math.round(q.n*1000)} g ${F.target.fruit}. Tekan Imbas dan ambil gambar.`),ttl:9000});
+    }
+   }
+   // company recipes: "make banana cake" / "buat kek pisang" / "use stock for 2 banana cakes" (recipes.js, migration 0010)
+   if(!navVerb&&!(q&&q.u)&&(S.recipes||[]).length&&!V.receive.test(t)&&!V.order.test(t)&&!V.waste.test(t)){
+    const pk=pickRecipe(t,S.recipes);
+    if(pk&&(RV.test(t)||V.usage.test(t)||pk.recipe&&pk.recipe.name.trim().includes(' '))){
+     if(pk.ambiguous){log(text,L('Recipe','Resipi'),L('Which one?','Yang mana?'));
+      return panel({state:L('Recipe','Resipi'),said:text,title:L('Which recipe?','Resipi yang mana?'),chips:pk.ambiguous.slice(0,4).map(r=>({label:r.name,fn:()=>recipeFlow(r,1,'',false)})),ttl:12000})}
+     return recipeFlow(pk.recipe,recipeTimes(t),text,V.usage.test(t));
     }
    }
    // transactions
@@ -1141,7 +1204,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
 
   /* dock (replaces the sidebar) with macOS-style magnification */
-  const DKG={home:['#5AC8FA','#007AFF'],analytics:['#FF8AD8','#E5359B'],stock:['#FFB340','#FF7A00'],cost:['#4CD964','#1FAE4B'],fresh:['#5EE0D0','#14A7B8'],ops:['#FF6B5E','#E5243B'],people:['#C98BF5','#8B3FD1'],audit:['#7D8CFF','#4A4FD6'],rules:['#A8A8B0','#6B6B73']};
+  const DKG={home:['#5AC8FA','#007AFF'],analytics:['#FF8AD8','#E5359B'],stock:['#FFB340','#FF7A00'],cost:['#4CD964','#1FAE4B'],fresh:['#5EE0D0','#14A7B8'],recipes:['#FFD36B','#F2A900'],ops:['#FF6B5E','#E5243B'],people:['#C98BF5','#8B3FD1'],audit:['#7D8CFF','#4A4FD6'],rules:['#A8A8B0','#6B6B73']};
   function renderPetals(){
    const di=$('#dockitems'),keep=di.scrollLeft;
    di.innerHTML=navList().map(([id,en,ms,icon])=>{const g=DKG[id],b=id==='ops'&&pending().length?`<u>${pending().length}</u>`:'';
