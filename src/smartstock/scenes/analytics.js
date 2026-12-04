@@ -6,7 +6,7 @@ export default function analyticsScene(api) {
   const { S, L, P, pn, rm0, fq, U, esc, ic, sh, dateStr, costToday, costAvg, stockValue, clamp, eta, runDays, aiTag, series } = api;
 
   const leadOf=n=>{const v=(S.vendors||[]).find(x=>x.name===n);return v?v.lead:2};
-  const COL=['#0A84FF','#34C759','#FF9F0A','#AF52DE','#FF375F','#5AC8FA','#FFD60A','#8E8E93'];
+  const COL=['#FF3D8B','#FFFFFF','#7F93D1','#3A4A7A','#C9D2EC','#FF8FBD','#5B6FB0','#A9B3CE'];
   const sum=a=>a.reduce((x,y)=>x+y,0);
   const chg=(a,b)=>b>0?Math.round((a/b-1)*100):0; // % change, 0 when there is nothing to compare with
   const dayOf=off=>{const d=new Date();d.setDate(d.getDate()+off);return d.getDay()};

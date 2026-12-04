@@ -120,8 +120,8 @@ const T = {
 
 const Ring = ({ size = 28 }) => (
   <svg width={size} height={size} viewBox="0 0 28 28" aria-hidden="true">
-    <circle cx="14" cy="14" r="11" fill="none" stroke="#0A84FF" strokeWidth="3" strokeDasharray="52 100" strokeLinecap="round" transform="rotate(-90 14 14)" />
-    <circle cx="14" cy="14" r="6" fill="none" stroke="#34C759" strokeWidth="3" strokeDasharray="26 100" strokeLinecap="round" transform="rotate(-90 14 14)" />
+    <circle cx="14" cy="14" r="11" fill="none" stroke="#0F1B3D" strokeWidth="3" strokeDasharray="52 100" strokeLinecap="round" transform="rotate(-90 14 14)" />
+    <circle cx="14" cy="14" r="6" fill="none" stroke="#FF3D8B" strokeWidth="3" strokeDasharray="26 100" strokeLinecap="round" transform="rotate(-90 14 14)" />
   </svg>
 );
 const Arrow = () => (<svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 9l6-6M4 3h5v5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" /></svg>);
@@ -142,8 +142,8 @@ const CHIPS = [
 ];
 const Chip = ({ x, y, d, l }) => (
   <span className="lp-chip" style={{ left: `${x}%`, top: `${y}%`, animationDelay: `${d}s` }} aria-hidden="true">
-    <i><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.6L11 4.5" fill="none" stroke="#161616" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></i>
-    <svg width="34" height="18" viewBox="0 0 30 18"><path d={l} fill="none" stroke="#161616" strokeWidth="1.2" strokeLinejoin="round" /></svg>
+    <i><svg width="14" height="14" viewBox="0 0 14 14"><path d="M3 7.5l2.6 2.6L11 4.5" fill="none" stroke="#0F1B3D" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" /></svg></i>
+    <svg width="34" height="18" viewBox="0 0 30 18"><path d={l} fill="none" stroke="#0F1B3D" strokeWidth="1.2" strokeLinejoin="round" /></svg>
   </span>
 );
 
@@ -243,7 +243,7 @@ export default function Landing() {
         </section>
 
         {/* 2. how it works: bento on charcoal */}
-        <section id="how" className="lp-dark lp-stack">
+        <section id="how" className="lp-white lp-stack">
           <div className="lp-inner">
             <h2 className="lp-h2 lp-center rv">{t.howH}</h2>
             <div className="lp-bento">
@@ -329,7 +329,7 @@ export default function Landing() {
                 <ol className="lp-steps">{t.steps.map(([h, p]) => (<li key={h}><b>{h}</b><span>{p}</span></li>))}</ol>
               </div>
               <div className="lp-card lp-card-lime rv" style={{ '--i': 2 }}>
-                <svg className="lp-ribbon" viewBox="0 0 200 80" aria-hidden="true"><path d="M-10 60 C 30 10, 70 90, 110 40 S 190 20, 215 50" fill="none" stroke="#161616" strokeWidth="2" strokeLinecap="round" /></svg>
+                <svg className="lp-ribbon" viewBox="0 0 200 80" aria-hidden="true"><path d="M-10 60 C 30 10, 70 90, 110 40 S 190 20, 215 50" fill="none" stroke="#0F1B3D" strokeWidth="2" strokeLinecap="round" /></svg>
                 <h3 className="lp-card-h">{t.ctaH}</h3>
                 <p>{t.ctaP}</p>
                 <Link to="/login?new=1" className="lp-btn lp-btn-dark" data-new="1">{t.create}</Link>

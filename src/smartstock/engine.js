@@ -21,6 +21,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   const root = document.createElement('div');
   root.id = 'ss-root';
+  root.dataset.theme = 'dark'; // the brand palette is navy; the light tokens in skin.css stay for later
   root.innerHTML = MARKUP;
   host.appendChild(root);
   const offs = [];
@@ -1184,7 +1185,7 @@ export function mountVoiceApp(host, opts = {}) {
    if(S.authMode==='register'||S.authMode==='setup')return renderAuthAlt();
    const keep=$('#lg-user')?{u:$('#lg-user').value,p:$('#lg-pass').value,f:document.activeElement&&document.activeElement.id}:null;
    $('#login').innerHTML=`<form class="lg-card" id="lg-form" novalidate>
-     <i class="lg-av"><svg width="44" height="44" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#0A84FF" stroke-width="3" stroke-dasharray="52 100" stroke-linecap="round" transform="rotate(-90 14 14)"/><circle cx="14" cy="14" r="6" fill="none" stroke="#34C759" stroke-width="3" stroke-dasharray="26 100" stroke-linecap="round" transform="rotate(-90 14 14)"/></svg></i>
+     <i class="lg-av"><svg width="44" height="44" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#FFFFFF" stroke-width="3" stroke-dasharray="52 100" stroke-linecap="round" transform="rotate(-90 14 14)"/><circle cx="14" cy="14" r="6" fill="none" stroke="#FF3D8B" stroke-width="3" stroke-dasharray="26 100" stroke-linecap="round" transform="rotate(-90 14 14)"/></svg></i>
      <h2 class="lg-title">${L('Sign in to SmartStock','Log masuk ke SmartStock')}</h2>
      <p class="lg-sub">SmartStock Intelligence</p>
      <label class="lg-f"><span>${L('Username or email','Nama pengguna atau e-mel')}</span><input id="lg-user" name="username" autocomplete="username" enterkeyhint="next" autocapitalize="none" spellcheck="false"></label>

@@ -2,7 +2,7 @@
 export default `<div id="app">
   <header class="bar">
     <div class="lhs"><button class="brand" id="brand" aria-label="Home">
-      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#007AFF" stroke-width="3.2" stroke-dasharray="52 100" stroke-linecap="round" transform="rotate(-90 14 14)"/><circle cx="14" cy="14" r="6" fill="none" stroke="#34C759" stroke-width="3.2" stroke-dasharray="26 100" stroke-linecap="round" transform="rotate(-90 14 14)"/></svg>
+      <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="11" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-dasharray="52 100" stroke-linecap="round" transform="rotate(-90 14 14)"/><circle cx="14" cy="14" r="6" fill="none" stroke="#FF3D8B" stroke-width="3.2" stroke-dasharray="26 100" stroke-linecap="round" transform="rotate(-90 14 14)"/></svg>
       <span>SmartStock</span></button><span class="biz" id="biz"></span></div>
     <div class="rhs"><button class="tbtn bell" id="t-bell"></button><button class="avatar" id="t-user" aria-label="Account">S</button></div>
   </header>
