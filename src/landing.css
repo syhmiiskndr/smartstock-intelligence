@@ -1,7 +1,7 @@
 /* Landing page. Everything is scoped under .lp so it cannot touch the app (#ss-root). */
 .lp {
-  --off: #faf7f1; --ink: #161616; --muted: #6b6a64; --dim: #9b9a94; --line: #e6e2d8;
-  --char: #2b2b2a; --char2: #252524; --lime: #ddf35b; --white: #fff;
+  --off: #ffffff; --ink: #0f1b3d; --muted: #56638a; --dim: #8e9bc4; --line: #dde3f0; --tint: #f1f4fb;
+  --char: #0f1b3d; --char2: #0a1330; --lime: #ff3d8b; --pink: #ff3d8b; --white: #fff;
   --green: #2fa566; --red: #e2452f;
   --font: 'Inter', system-ui, -apple-system, 'Segoe UI', sans-serif;
   min-height: 100vh; background: var(--off); color: var(--ink); font: 400 16px/1.55 var(--font);
@@ -52,7 +52,7 @@
 @keyframes lp-rise { from { transform: translate(-50%, 90px); opacity: 0; } to { transform: translate(-50%, 0); opacity: 1; } }
 
 /* the phone frame */
-.lp-phone { position: relative; width: 100%; max-width: 310px; border: 9px solid #121212; border-radius: 46px; background: #faf7f1; overflow: hidden; margin-inline: auto; box-shadow: 0 30px 60px rgba(0, 0, 0, .25); }
+.lp-phone { position: relative; width: 100%; max-width: 310px; border: 9px solid #070d20; border-radius: 46px; background: #0f1b3d; overflow: hidden; margin-inline: auto; box-shadow: 0 30px 60px rgba(0, 0, 0, .25); }
 .lp-phone img { display: block; width: 100%; height: auto; margin-top: 30px; }
 .lp-phone-hero img { height: auto; }
 .lp-notch { position: absolute; z-index: 2; top: 9px; left: 50%; width: 86px; height: 24px; border-radius: 99px; background: #000; transform: translateX(-50%); }
@@ -205,3 +205,32 @@
   .lp-nav { transition: none; }
   .rv { opacity: 1; transform: none; transition: none; }
 }
+
+/* ---- navy / white / hot-pink palette (60 / 30 / 10). Navy carries the page, white is for reading, pink is only for actions and highlights. ---- */
+.lp-hero { background: var(--char); color: #fff; }
+.lp-hero .lp-sub { color: #b7c1e0; }
+.lp-hero .lp-badge { background: rgba(255, 255, 255, .08); border-color: rgba(255, 255, 255, .18); color: #c9d2ec; }
+.lp-dim { color: var(--pink); }
+.lp-btn, .lp-btn-dark { background: var(--pink); color: var(--ink); }
+.lp-btn:hover { background: #ff5c9e; }
+.lp-white { background: #fff; color: var(--ink); }
+.lp-white .lp-card, .lp-off .lp-card { background: var(--tint); }
+.lp-white .lp-demo { color: var(--muted); }
+.lp-lime { background: var(--char2); color: #fff; }
+.lp-lime .lp-lead { color: #fff; }
+.lp-card-lime { background: var(--pink); color: var(--ink); }
+.lp-card-lime p { color: rgba(15, 27, 61, .82); }
+.lp-mini .bar { background: #dde3f0; }
+.lp-seg { background: #e4e9f5; }
+.lp-bub b { background: var(--pink); color: var(--ink); }
+.bub1 b, .bub3 b, .bub4 b { background: #fff; color: var(--ink); }
+.lp-bub em { color: var(--ink); }
+.lp-reply small, .lp-foot { color: #9aa6cc; }
+.lp-faq summary::after, .lp-steps li::before, .lp-todo i, .lp-pill i, .lp-chip i { color: var(--ink); }
+.lp-extra > div { border-top-color: var(--ink); }
+.lp-frame { border-color: var(--line); }
+.lp-lime .lp-ink { color: #fff; }
+.lp-card-lime .lp-btn { background: var(--ink); color: #fff; }
+.lp-card-lime .lp-btn:hover { background: #000; }
+.lp-chip i { background: rgba(255, 255, 255, .12); }
+.lp-chip i path { stroke: #fff; }
