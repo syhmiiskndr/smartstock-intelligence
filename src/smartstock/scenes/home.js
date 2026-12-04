@@ -63,7 +63,9 @@ export default function homeScene(api) {
    const doneT=S.tasks.filter(t=>t.done).length,pct=costAvg()>0?Math.round((costToday()/costAvg()-1)*100):0;
    const pillar=(k,name,val,col,pick)=>`<${pick?'button':'div'} class="pl-pillar ${PL.filter===k?'on':''}" style="--pc:${col}" ${pick?`data-pl="filter" data-id="${k}" aria-pressed="${PL.filter===k}"`:''}><span>${name}</span><b>${val}%</b><i><u style="width:${val}%"></u></i></${pick?'button':'div'}>`;
    const pillars=pillar('stock',L('Stock levels','Paras stok'),stockPct,'var(--r-stock)',1)+pillar('fresh',L('Freshness','Kesegaran'),freshPct,'var(--r-fresh)',1)+(own?pillar('cost',L('Cost control (see Analytics)','Kawalan kos (lihat Analitik)'),clamp(100-Math.max(0,pct),0,100),'var(--r-cover)',0):pillar('tasks',L(`Team tasks (${doneT} of ${S.tasks.length} done)`,`Tugas pasukan (${doneT} daripada ${S.tasks.length} siap)`),S.tasks.length?Math.round(doneT/S.tasks.length*100):100,'#AF52DE',0));
-   const tiles=rows.map(r=>{const p=r.p,fill=clamp(r.q/p.cap*100,3,100),bad=r.out||r.low,warn=!bad&&(r.soon||r.expiring||r.expired),k=bad?'bad':warn?'warn':'ok';
+   // Most urgent first: out of stock, then low stock, then sufficient. Within a group, emptiest (lowest fill) first.
+   const urg=r=>r.out?0:r.low?1:2,fillOf=r=>r.p.cap>0?r.q/r.p.cap:r.q;
+   const tiles=[...rows].sort((a,b)=>urg(a)-urg(b)||fillOf(a)-fillOf(b)).map(r=>{const p=r.p,fill=clamp(r.q/p.cap*100,3,100),bad=r.out||r.low,warn=!bad&&(r.soon||r.expiring||r.expired),k=bad?'bad':warn?'warn':'ok';
     const dim=(PL.filter==='stock'&&!(bad||r.soon))||(PL.filter==='fresh'&&!(r.expiring||r.expired));
     const big=r.out?L('Out','Habis'):r.daysNow<1?Math.max(1,Math.round(r.daysNow*24))+L('h','j'):nf(r.daysNow)+L('d','h');
     const sm=`${nf(r.q)} ${U(p.unit)}`+(r.expiring?` · ${L('expires','luput')} ${p.exp-d<=1?L('soon','segera'):L('in ','dalam ')+Math.round(p.exp-d)+L('d','h')}`:r.expired?` · ${L('expired','luput')}`:'');
