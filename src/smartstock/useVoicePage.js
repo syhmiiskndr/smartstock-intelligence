@@ -13,6 +13,7 @@ export const VOICE_ROUTES = {
   people: '/people',
   audit: '/activity',
   rules: '/rules',
+  recipes: '/recipes',
   login: '/login',
 };
 
