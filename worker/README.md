@@ -26,3 +26,11 @@ iPhone browsers (Safari and Chrome both use Apple's engine) can only run the bui
 - The app also sends the company's product names as a hint, so names are spelled right.
 - Android and computers keep using the browser's own recognition. To try the recording path on any device, add `?stt=whisper` to the address.
 - Cost is about US$0.0005 per audio minute; usage shows in the Workers AI dashboard.
+
+## Backup photo check with Claude (`/api/vision`)
+The Fresh page asks our own model (`ai/service`) first. Only when it says "check needed", finds no fruit, or cannot be reached, the app sends a smaller copy of the photo (1024 px) here, and Claude answers: fruit, fresh / semi / rotten, how many pieces, and the usual weight of one piece. If Claude is also unavailable, the app shows "Please check it yourself" with manual stock-in and waste buttons, so the system still works with no AI at all.
+- Same sign-in rule as the other routes. The Anthropic key is a Worker secret and never reaches the browser.
+- Set the key once: `npx wrangler secret put ANTHROPIC_API_KEY` (create the key at console.anthropic.com > API keys). Without it the route answers 503 and the app goes straight to manual entry.
+- Model: `claude-opus-5-5` at low effort, with refusal fallback on. To change it, set a variable `CLAUDE_MODEL` on the Worker.
+- Cost is per photo and only for the photos our own model is unsure about; set a monthly spend limit in the Anthropic console before the demo.
+- Test without Cloudflare or a key: `node worker/test/vision.test.mjs`

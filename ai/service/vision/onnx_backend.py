@@ -76,6 +76,12 @@ class OnnxBackend:
 
     # ---- classifier: shorter side to 224, centre crop 224, scale 0-1 (Ultralytics' recipe)
     def classify(self, img):
+        probs = self.classify_probs(img)
+        label = max(probs, key=probs.get)
+        return label, probs[label]
+
+    def classify_probs(self, img):
+        """{label: probability} for every class."""
         S = self.cls_size
         w, h = img.size
         if w <= h:
@@ -87,5 +93,4 @@ class OnnxBackend:
         im = im.crop((left, top, left + S, top + S))
         x = np.asarray(im, dtype=np.float32).transpose(2, 0, 1)[None] / 255.0
         probs = self.cls.run(None, {self.cls.get_inputs()[0].name: x})[0][0]
-        k = int(probs.argmax())
-        return self.cls_names[k], float(probs[k])
+        return {self.cls_names[k]: float(v) for k, v in enumerate(probs)}

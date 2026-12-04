@@ -7,7 +7,8 @@ import MARKUP from './markup.js';
 import * as DB from './data.js';
 import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
-import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl, inspectPhoto, toScanResult } from './aiClient.js';
+import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
+import { smartScan, targetCheck, targetMessage } from './visionFlow.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
@@ -553,6 +554,8 @@ export function mountVoiceApp(host, opts = {}) {
    const scored=P.map(p=>{const ws=[...new Set([...words(p.name),...words(p.en)])];return {p,n:ws.filter(w=>new RegExp('\\b'+w+'s?\\b').test(t)).length}}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
    if(scored.length&&(scored.length===1||scored[0].n>scored[1].n))return scored[0].p.id;
    return null};
+  /* the fruit named in a sentence, in English ("pisang" -> "banana"); tells the photo check what to expect */
+  const fruitWord=t=>{for(const [w,key] of FSYN)if(new RegExp('\\b('+w+'s?|'+key+')\\b').test(t))return w.replace(/ies$/,'y').replace(/s$/,'');return ''};
   const NW={setengah:.5,separuh:.5,half:.5,satu:1,one:1,dua:2,two:2,tiga:3,three:3,empat:4,four:4,lima:5,five:5,enam:6,six:6,tujuh:7,seven:7,lapan:8,eight:8,sembilan:9,nine:9,sepuluh:10,ten:10,'dua puluh':20,twenty:20,'tiga puluh':30,thirty:30,'lima puluh':50,fifty:50};
   const UR='(kilogram|kilos|kilo|kg|grams|gram|g|millilitre|ml|litres|litre|liters|liter|l|biji|butir|pcs|pieces|piece|keping)';
   const UM={kilogram:'kg',kilos:'kg',kilo:'kg',kg:'kg',grams:'g',gram:'g',g:'g',millilitre:'ml',ml:'ml',litres:'L',litre:'L',liters:'L',liter:'L',l:'L',biji:'biji',butir:'biji',pcs:'biji',pieces:'biji',piece:'biji',keping:'biji'};
@@ -614,6 +617,15 @@ export function mountVoiceApp(host, opts = {}) {
    }
    // question: how much is left / how much did we use
    if(item&&!q&&/\b(berapa|how much|how many|baki|left|remaining|tinggal|lagi)\b/.test(t)&&!V.waste.test(t)&&!V.receive.test(t)&&!V.order.test(t))return stockAnswer(item,text,V.usage.test(t));
+   // recipe target: "I need 500 g banana for a cake" / "perlu 500 gram pisang untuk kek" -> open the camera with a target
+   if(q&&q.u==='kg'&&/\b(need|needs|perlu|recipe|resipi|untuk buat|nak buat|to make|for a|for the)\b/.test(t)&&!V.receive.test(t)&&!V.order.test(t)&&!V.waste.test(t)&&!V.usage.test(t)){
+    const fw=fruitWord(t);
+    if(item||fw){
+     const F=S.fresh;F.target={kg:q.n,item,fruit:fw||(item?norm(prod(item).en||prod(item).name):'')};F.expect=fw;F.res=null;
+     log(text,L('Recipe target','Sasaran resipi'),L('Set','Ditetapkan'));go('fresh');
+     return panel({state:L('Recipe target','Sasaran resipi'),tone:'ok',said:text,title:L(`Target ${Math.round(q.n*1000)} g ${F.target.fruit}. Tap Scan and take the photo.`,`Sasaran ${Math.round(q.n*1000)} g ${F.target.fruit}. Tekan Imbas dan ambil gambar.`),ttl:9000});
+    }
+   }
    // transactions
    for(const k of ['order','usage','receive','waste']){
     if(V[k].test(t)&&(item||q||k==='order')){
@@ -649,7 +661,7 @@ export function mountVoiceApp(host, opts = {}) {
     if(re.test(t)){
      if(!allowed(sc)){log(text,L('Open ','Buka ')+navName(sc),L('Not allowed','Tidak dibenarkan'));return deny()}
      log(text,L('Open ','Buka ')+navName(sc),L('Navigated','Navigasi'));if(sc==='stock')S.filter='all';
-     const auto=sc==='fresh'&&/\b(imbas|scan)\b/.test(t);if(src==='voice')say(L('Opening ','Membuka ')+navName(sc));
+     const auto=sc==='fresh'&&/\b(imbas|scan)\b/.test(t);if(sc==='fresh'&&fruitWord(t))S.fresh.expect=fruitWord(t);if(src==='voice')say(L('Opening ','Membuka ')+navName(sc));
      go(sc);if(auto)setTimeout(()=>scan(true),900);return;
     }
    }
@@ -801,8 +813,11 @@ export function mountVoiceApp(host, opts = {}) {
    if(F.shot)URL.revokeObjectURL(F.shot);
    F.shot=URL.createObjectURL(f);F.res=null;F.scanning=true;refresh();
    try{
-    const out=toScanResult(await inspectPhoto(f));
+    // own model -> Claude backup (via our Worker) -> manual entry; see visionFlow.js
+    const out=await smartScan(f,{expectedFruit:F.expect||'',lang:S.lang});
+    if(F.target&&out.weight)out.target=targetCheck(out.weight.grams,F.target.kg*1000,out.weight.count?out.weight.grams/out.weight.count:0);
     F.scanning=false;F.res=out;refresh();
+    if(out.target)say(targetMessage(out.target,out.fruit||F.target.fruit,L));
    }catch(e){
     F.scanning=false;F.res=null;refresh();
     const net=e.kind==='network'||e.kind==='timeout';
@@ -841,7 +856,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function scan(auto){
    const F=S.fresh;
-   if(!aiConfigured()){
+   if(!aiConfigured()&&!S.live){
     panel({state:L('Coming soon','Akan datang'),tone:'warn',title:L('Freshness model not connected yet.','Model kesegaran belum disambung.'),body:L('The AI service address is not set.','Alamat servis AI belum ditetapkan.'),actions:[{label:L('Set address','Tetapkan alamat'),kind:'ok',fn:()=>aiSettings()}],persist:true});
     return;
    }
@@ -894,6 +909,9 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-tasks-all]')){S.tasksAll=!S.tasksAll;refresh();return}
    if(b=t.closest('#stage [data-task]')){const k=S.tasks.find(x=>x.id===b.dataset.task);if(!k)return;k.done=!k.done;refresh();return dbw(()=>DB.completeTask(k.id,k.done))}
    if(b=t.closest('#stage [data-tile]'))return startDraft(b.dataset.tile,null,null,null,'');
+   if(b=t.closest('#stage [data-stockin]')){const r=S.fresh.res;if(!r||!r.weight)return;const it=findItem(norm(r.fruit||''));
+    return startDraft('receive',it,Math.round(r.weight.grams)/1000,'kg',L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`))}
+   if(b=t.closest('#stage [data-target-off]')){S.fresh.target=null;S.fresh.expect='';return refresh()}
    if(b=t.closest('#stage [data-scan]'))return scan();
    if(b=t.closest('#stage [data-upload]')){stopCam();return photoInput.click()}
    if(b=t.closest('#stage [data-cam-off]')){stopCam();return refresh()}
@@ -1280,7 +1298,8 @@ export function mountVoiceApp(host, opts = {}) {
     get S(){return S},
     get L(){return L},
     get sayHint(){return sayHint},
-    get aiOn(){return aiConfigured()},
+    get aiOn(){return aiConfigured()||S.live},
+    get targetMessage(){return targetMessage},
     get aiBase(){return aiBase()},
     get examples(){return examples},
     get ic(){return ic},

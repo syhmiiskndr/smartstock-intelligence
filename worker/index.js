@@ -2,10 +2,14 @@
  *
  *   POST /api/understand   { text, lang, products:[{id,name,en,unit}] }  ->  { intent } | { intent: null }
  *
+ *   POST /api/transcribe   { audio, lang, hint }  ->  { text }
+ *   POST /api/vision       { image (base64), media_type, expected_fruit, lang }  ->  { result }   (Claude backup)
+ *
  * Only signed-in users of this Supabase project can call it (their own access token is checked with Supabase),
  * so strangers cannot use up the free AI allowance. */
 import { cleanRequest, buildMessages, parseReply, replyText } from './understand.js';
 import { cleanAudioRequest, cleanTranscript } from './transcribe.js';
+import { cleanVisionRequest, askClaude } from './vision.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
@@ -23,13 +27,26 @@ async function signedIn(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== '/api/understand' && url.pathname !== '/api/transcribe') return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
+    if (!['/api/understand', '/api/transcribe', '/api/vision'].includes(url.pathname)) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     if (!(await signedIn(request, env))) return json({ error: 'auth' }, 401);
-    if (!env.AI) return json({ error: 'ai_not_configured' }, 503);
 
     let body;
     try { body = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
+
+    if (url.pathname === '/api/vision') { // backup fruit check with Claude (see vision.js)
+      if (!env.ANTHROPIC_API_KEY) return json({ error: 'ai_not_configured' }, 503);
+      const v = cleanVisionRequest(body);
+      if (!v) return json({ error: 'bad_request' }, 400);
+      try {
+        const result = await askClaude(v, env);
+        return result ? json({ result, model: env.CLAUDE_MODEL || 'claude-opus-5-5' }) : json({ error: 'no_answer' }, 502);
+      } catch (e) {
+        return json({ error: 'ai_failed' }, 502); // key missing/wrong, out of credit, API down: the app goes to manual entry
+      }
+    }
+
+    if (!env.AI) return json({ error: 'ai_not_configured' }, 503);
 
     if (url.pathname === '/api/transcribe') {
       const a = cleanAudioRequest(body);

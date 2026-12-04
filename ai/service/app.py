@@ -33,6 +33,7 @@ from fastapi.middleware.cors import CORSMiddleware                          # no
 from PIL import Image, UnidentifiedImageError                               # noqa: E402
 
 from predict_vision import VisionInspector                                  # noqa: E402
+from weight import estimate as estimate_weight                              # noqa: E402
 
 MODEL_VERSION = os.getenv("VISION_MODEL_VERSION", "freshness_v4")
 MODELS_DIR = Path(os.getenv("MODELS_DIR", HERE / "models"))
@@ -76,10 +77,12 @@ def health():
 
 
 @app.post("/inspect")
-def inspect(file: UploadFile = File(...), expected_fruit: str = Form(default=""), x_api_key: str = Header(default="")):
+def inspect(file: UploadFile = File(...), expected_fruit: str = Form(default=""), unit_grams: float = Form(default=0),
+            x_api_key: str = Header(default="")):
     """expected_fruit (optional): the fruit the worker says this is, e.g. "banana". If the model sees a different
     fruit, the item is sent for a worker check. Strongly recommended: the model only knows apple, banana and
-    orange, and a tomato or a papaya will otherwise be called one of those."""
+    orange, and a tomato or a papaya will otherwise be called one of those.
+    unit_grams (optional): the shop's own average weight of one piece, used for the weight estimate."""
     if API_KEY and not hmac.compare_digest(x_api_key, API_KEY):
         raise HTTPException(401, "missing or wrong x-api-key")
     if file.content_type not in ALLOWED_TYPES:
@@ -95,7 +98,7 @@ def inspect(file: UploadFile = File(...), expected_fruit: str = Form(default="")
     start = time.perf_counter()
     with slots:
         try:
-            result = state["inspector"].inspect(data)
+            result = state["inspector"].inspect(data, expected_fruit=expected_fruit)
         except Exception:                                   # never leak internals to the caller
             raise HTTPException(500, "could not analyse this photo")
     expected = expected_fruit.strip().lower()
@@ -104,7 +107,12 @@ def inspect(file: UploadFile = File(...), expected_fruit: str = Form(default="")
             note = f"you said {expected}, the model sees {item['fruit']} - please check"
             item["needs_confirmation"] = True
             item["reason"] = f"{note}; {item['reason']}" if item["reason"] else note
-        item["inspection_row"] = _row(item)
+        # nothing detected = only a guess on the whole photo: never save it as an inspection
+        item["inspection_row"] = _row(item) if item.get("detected", True) else None
+    result["weight"] = estimate_weight(result["items"], unit_grams if unit_grams > 0 else None)
+    # the app asks the backup AI (Claude, via the Worker) when this is True
+    result["needs_backup"] = not any(it.get("detected", True) for it in result["items"]) or \
+        any(it["needs_confirmation"] for it in result["items"])
     result["model_version"] = MODEL_VERSION
     result["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
     return result

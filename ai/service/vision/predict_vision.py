@@ -58,6 +58,9 @@ FRESH_CONFIRM_BELOW = 0.90
 # pile or a mix, so the worker is asked. Measured on 2,515 single-fruit FruitVision photos: 0.50 raised
 # "asked" from 21% to 33%; 0.66 (6 of 9 tiles) raises it to 27%. Set to 1.01 to switch off.
 TILE_DISAGREE_ABOVE = 0.66   # = 6 of the 9 tiles
+# When the worker names the fruit, the model picks that fruit's stage. If less than this share of the model's
+# belief was on that fruit at all, the photo probably shows something else (or the wrong fruit), so ask.
+EXPECTED_SHARE_BELOW = 0.50
 MIN_TILE_PX = 48
 
 
@@ -136,6 +139,10 @@ class TorchBackend:
         r = self.cls.predict(img, imgsz=224, verbose=False)[0]
         return r.names[r.probs.top1], float(r.probs.top1conf)
 
+    def classify_probs(self, img):
+        r = self.cls.predict(img, imgsz=224, verbose=False)[0]
+        return {r.names[k]: float(v) for k, v in enumerate(r.probs.data.tolist())}
+
 
 class VisionInspector:
     """backend="torch" uses the .pt files; backend="onnx" uses models/*.onnx (no PyTorch needed)."""
@@ -159,12 +166,23 @@ class VisionInspector:
         self.food_ids = {f: by_name[f] for f in FOOD_LOOKALIKES if f in by_name}
         self.food_of = {v: k for k, v in self.food_ids.items()}
 
-    def _classify(self, img):
+    def _classify(self, img, expected=None):
+        """expected: the fruit the worker named. If the model knows that fruit, only its stages are compared
+        (fresh/semi/rotten of that fruit), which stops mix-ups such as a brown banana read as a rotten apple.
+        `fruit_share` (how much of the model's belief was on that fruit) is returned so a low share is flagged."""
+        if expected and hasattr(self.backend, "classify_probs"):
+            probs = self.backend.classify_probs(img)
+            mine = {k: v for k, v in probs.items() if k.split("_", 1)[1] == expected}
+            if mine:
+                share = sum(mine.values())
+                label = max(mine, key=mine.get)
+                state, fruit = label.split("_", 1)
+                return label, state, fruit, mine[label] / share, share
         label, conf = self.backend.classify(img)              # e.g. "rotten_banana", 0.97
         state, fruit = label.split("_", 1)                    # state: "fresh" | "semi" | "rotten"
-        return label, state, fruit, conf
+        return label, state, fruit, conf, None
 
-    def _tile_disagreement(self, img, box, state, n=3):
+    def _tile_disagreement(self, img, box, state, expected=None, n=3):
         x1, y1, x2, y2 = [int(v) for v in box]
         w, h = (x2 - x1) / n, (y2 - y1) / n
         if min(w, h) < MIN_TILE_PX:
@@ -174,16 +192,18 @@ class VisionInspector:
         for i in range(n):
             for j in range(n):
                 t = img.crop((int(x1 + j * w), int(y1 + i * h), int(x1 + (j + 1) * w), int(y1 + (i + 1) * h)))
-                if (self._classify(t)[1] == "rotten") != whole_rotten:
+                if (self._classify(t, expected)[1] == "rotten") != whole_rotten:
                     bad += 1
         return bad / (n * n)
 
-    def _item(self, img, box, det_conf, n, detector_fruit, detector_label, source, extra_reasons=()):
-        label, state, cls_fruit, cls_conf = self._classify(padded_crop(img, box))
+    def _item(self, img, box, det_conf, n, detector_fruit, detector_label, source, extra_reasons=(), expected=None):
+        label, state, cls_fruit, cls_conf, share = self._classify(padded_crop(img, box), expected)
         # The detector's job is the box. Fruit name and freshness come from your trained
         # model, which is far better at both (it names rotten fruit correctly).
         reasons = list(extra_reasons)
-        tile_dis = self._tile_disagreement(img, box, state)
+        if share is not None and share < EXPECTED_SHARE_BELOW:
+            reasons.append(f"you said {expected}, but the model is only {share:.0%} sure this is one - please check")
+        tile_dis = self._tile_disagreement(img, box, state, expected)
         if tile_dis is not None and tile_dis >= TILE_DISAGREE_ABOVE:
             reasons.append(f"{tile_dis:.0%} of this box looks different from the verdict - a pile or mixed "
                            "fruit? photograph a few fruit at a time")
@@ -192,7 +212,7 @@ class VisionInspector:
         if state == "fresh" and cls_conf < FRESH_CONFIRM_BELOW:
             reasons.append(f"'fresh' only {cls_conf:.0%} sure - please check for rot")
         if source == "fruit":
-            if cls_fruit != detector_fruit:
+            if cls_fruit != detector_fruit and share is None:
                 reasons.insert(0, f"box looked like {detector_fruit}, model says {cls_fruit}")
             if cls_conf < CONFIRM_BELOW:
                 reasons.append(f"low confidence ({cls_conf:.0%})")
@@ -203,7 +223,8 @@ class VisionInspector:
         w, h = x2 - x1, y2 - y1
         return dict(
             fruit=cls_fruit, detector_fruit=detector_fruit, freshness=_freshness(state), stage=state,
-            confidence=round(cls_conf, 3),
+            confidence=round(cls_conf, 3), detected=True,
+            fruit_share=None if share is None else round(share, 3),
             needs_confirmation=bool(reasons), reason="; ".join(reasons) or None,
             detector_conf=round(det_conf, 3), classifier_label=label,
             classifier_conf=round(cls_conf, 3), boxes_merged=n, tile_disagree=None if tile_dis is None else round(tile_dis, 2),
@@ -215,7 +236,10 @@ class VisionInspector:
             mean_rgb=_mean_rgb(img, box),
         )
 
-    def inspect(self, image):
+    def inspect(self, image, expected_fruit=None):
+        """expected_fruit: what the worker said it is (e.g. "banana"); None = let the model decide."""
+        exp = (expected_fruit or "").strip().lower() or None
+        exp = exp if exp in FRUITS else None      # a fruit the model does not know: decide without it
         img = _open(image)
         img.thumbnail((MAX_SIDE, MAX_SIDE))
         ids = list(self.ids.values())
@@ -235,16 +259,16 @@ class VisionInspector:
         for fruit, boxes in by_fruit.items():
             for box, det_conf, n in merge_boxes(boxes):
                 extra = ["fruit only faintly detected - check the box"] if weak else []
-                items.append(self._item(img, box, det_conf, n, fruit, fruit, "fruit", extra))
+                items.append(self._item(img, box, det_conf, n, fruit, fruit, "fruit", extra, exp))
         for box, det_conf, n in merge_boxes([(b, p) for _, p, b in foods]):
             name = max((f for f in foods if _iou_or_contained(box, f[2])), key=lambda f: f[1])
-            items.append(self._item(img, box, det_conf, n, None, self.food_of[name[0]], "food-lookalike"))
+            items.append(self._item(img, box, det_conf, n, None, self.food_of[name[0]], "food-lookalike", (), exp))
 
         if not items:   # nothing found: still give a guess, but the worker must confirm / type it in
-            label, state, cls_fruit, cls_conf = self._classify(img)
+            label, state, cls_fruit, cls_conf, _ = self._classify(img, exp)
             items.append(dict(
                 fruit=cls_fruit, detector_fruit=None, freshness=_freshness(state), stage=state,
-                confidence=round(cls_conf, 3),
+                confidence=round(cls_conf, 3), detected=False,
                 needs_confirmation=True, reason="no fruit box found - please confirm or enter manually",
                 detector_conf=0.0, classifier_label=label, classifier_conf=round(cls_conf, 3),
                 boxes_merged=0, box_source=None, detector_label=None, bbox=None, bbox_norm=None, mean_rgb=None,
