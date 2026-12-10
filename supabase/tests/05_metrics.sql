@@ -8,13 +8,13 @@ select as_email('owner@smartstock.test');
 select reset_demo();
 
 \echo == totals from daily_metrics equal totals from the raw table (expect t, t)
-with m as (select jsonb_array_elements(daily_metrics(60)->'rows') r)
+with m as (select jsonb_array_elements(daily_metrics(120)->'rows') r)
 select round(sum((r->>'uq')::numeric),2) = (select round(sum(-quantity_change),2) from stock_transactions where transaction_type='usage') as usage_matches,
        round(sum((r->>'uc')::numeric),2) = (select round(sum(-t.quantity_change*b.unit_cost),2) from stock_transactions t join batches b using (batch_id) where t.transaction_type='usage') as cost_matches
   from m;
 
 \echo == rolling the net change back from the stock value now gives a non-negative value every day (expect t)
-with m as (select (r->>'d')::date d, sum((r->>'nc')::numeric) nc from (select jsonb_array_elements(daily_metrics(60)->'rows') r) z group by 1),
+with m as (select (r->>'d')::date d, sum((r->>'nc')::numeric) nc from (select jsonb_array_elements(daily_metrics(120)->'rows') r) z group by 1),
      v as (select d, (select coalesce(sum(current_quantity*unit_cost),0) from batches where status='active' and deleted_at is null)
                      - coalesce((select sum(nc) from m m2 where m2.d > m.d),0) as val from m)
 select bool_and(val >= -0.01) as never_negative, count(*) as days_with_activity from v;

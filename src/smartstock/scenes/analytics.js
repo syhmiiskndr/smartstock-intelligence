@@ -95,6 +95,32 @@ export default function analyticsScene(api) {
    return `<div class="an-sup">${names.map(n=>{const ld=leadOf(n);return `<div class="an-srow"><b>${esc(n)}</b><span class="pill">${ld} ${L('day','hari')}${ld>1&&S.lang!=='ms'?'s':''}</span><i class="an-sbar"><u style="width:${(spend[n]/tot*100).toFixed(0)}%"></u></i><small>${Math.round(spend[n]/tot*100)}% ${L('of spend','perbelanjaan')}</small></div>`}).join('')}</div>`;
   }
 
+  /* most used: items ranked by units used in the range. A / B / C = the items that make up the first 70% / next 20% / last 10% of all use */
+  function ranking(cat,n){
+   const rows=P.map(p=>({p,q:sum(series('usage',n,{cat:p.id}))})).sort((a,b)=>b.q-a.q),tot=sum(rows.map(r=>r.q)),mx=rows.length?rows[0].q:0;
+   if(!tot)return `<p class="meta">${L('Record some usage and the most used items will show here.','Rekod sedikit penggunaan dan item paling banyak digunakan akan dipaparkan di sini.')}</p>`;
+   let before=0;
+   return `<div class="an-rks">${rows.map((r,i)=>{const cls=before<tot*.7?'A':before<tot*.9?'B':'C';before+=r.q;
+    return `<button class="an-rk ${cat===r.p.id?'on':''}" data-an-cat="${r.p.id}" aria-pressed="${cat===r.p.id}"><b>${i+1}</b><span>${esc(pn(r.p))}</span><i class="an-rbar"><u class="acc" style="width:${(r.q/mx*100).toFixed(0)}%"></u></i><strong>${fq(r.q)} ${U(r.p.unit)}</strong><em class="rk-${cls}" title="${L('Class '+cls,'Kelas '+cls)}">${cls}</em></button>`}).join('')}</div>
+   <p class="say" style="margin:10px 0 0">${L('A items are about 70% of all use. Keep these in stock first. Tap an item to see its own graph.','Item A ialah kira-kira 70% daripada semua penggunaan. Utamakan stok ini. Ketik item untuk lihat graf sendiri.')}</p>`;
+  }
+
+  /* one item: daily usage, how often it is used, busiest day, trend, and an order suggestion worked out from the forecast */
+  function focus(p,n){
+   const u=seriesFor('usage',n,p.id),obs=u.length,tot=sum(u),used=u.filter(v=>v>0).length,avg=tot/obs;
+   let pk=0;u.forEach((v,i)=>{if(v>u[pk])pk=i});
+   const half=Math.floor(obs/2),t1=sum(u.slice(0,half))/Math.max(half,1),t2=sum(u.slice(half))/Math.max(obs-half,1),trend=chg(t2,t1);
+   const fs=sum(forecast(u)),lead=leadOf(p.sup),need=Math.max(0,Math.ceil(fs/7*(lead+7)-p.qty));
+   const bars=u.slice(-30),bm=Math.max(...bars,.01),bw=300/bars.length,bp=bars.lastIndexOf(Math.max(...bars));
+   const svg=`<svg class="an-fbars" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="${L('Daily usage','Penggunaan harian')}">${bars.map((v,i)=>`<rect x="${(i*bw+bw*.14).toFixed(1)}" y="${(62-v/bm*58).toFixed(1)}" width="${(bw*.72).toFixed(1)}" height="${Math.max(v/bm*58,1).toFixed(1)}" rx="2" fill="var(--accent)" opacity="${i===bp?1:.45}"/>`).join('')}</svg>`;
+   const tile=(k,v)=>`<div class="an-ft"><span>${k}</span><b>${v}</b></div>`;
+   const say=L(`Order ${need} kg ${p.en.toLowerCase()}`,`Order ${need} kilo ${p.name.toLowerCase()}`);
+   return `<div class="w an-full an-focus"><div class="an-fh"><span class="cap">${esc(pn(p))} · ${L('last','')} ${n} ${L('days','hari')}</span><button class="tbtn" data-an-cat="${p.id}" aria-pressed="true">${L('Show all items','Semua item')} ${ic('x',13)}</button></div>
+    ${svg}
+    <div class="an-fts">${tile(L('Average a day','Purata sehari'),`${fq(avg)} ${U(p.unit)}`)}${tile(L('Busiest day','Hari tersibuk'),`${fq(u[pk])} ${U(p.unit)} · ${dateStr(pk-(obs-1))}`)}${tile(L('Used on','Digunakan pada'),`${used} ${L('of','daripada')} ${obs} ${L('days','hari')}`)}${tile(L('Trend','Trend'),`${trend>=0?'+':''}${trend}%`)}</div>
+    <div class="an-fo"><div><b>${need>0?L(`Order about ${need} ${U(p.unit)}`,`Order kira-kira ${need} ${U(p.unit)}`):L('No order needed now','Tiada order diperlukan sekarang')}</b><span>${L(`Forecast: about ${fq(fs)} ${U(p.unit)} this week. ${p.sup} takes ${lead} day${lead>1?'s':''} to deliver and you have ${fq(p.qty)} ${U(p.unit)}. An estimate from recent use.`,`Ramalan: kira-kira ${fq(fs)} ${U(p.unit)} minggu ini. ${p.sup} ambil ${lead} hari untuk hantar dan anda ada ${fq(p.qty)} ${U(p.unit)}. Anggaran daripada penggunaan terkini.`)}</span></div>${need>0?`<button class="btn" data-say="${esc(say)}">${L('Order now','Order sekarang')}</button>`:''}</div></div>`;
+  }
+
   function insights(m,n,cat,cur,prv){
    const out=[],cs=sum(cur),ps=sum(prv),pct=chg(cs,ps),bm=base[m];
    const dr=P.map(p=>({p,x:((S.use[p.id]||0)-p.avg)*p.cost})).sort((a,b)=>b.x-a.x)[0];
@@ -118,6 +144,7 @@ export default function analyticsScene(api) {
    return `${sh(L('Analytics','Analitik'),L('Explore your numbers. Tap a card, drag across the chart, pick a product.','Terokai nombor anda. Ketik kad, seret pada carta, pilih produk.'))}
    <div class="an-grid">
     <div class="an-kpis">${kpis}</div>
+    ${sel?focus(sel,n):''}
     <div class="w an-chartcard">
      <div class="an-tools"><div class="seg" role="group" aria-label="${L('Range','Julat')}">${[7,30,60].map(r=>`<button data-an-range="${r}" aria-pressed="${n===r}">${r}D</button>`).join('')}</div>
       <button class="tbtn" data-an-toggle="cmp" aria-pressed="${A.cmp}">${L('Compare previous','Banding sebelum')}</button>
@@ -127,10 +154,11 @@ export default function analyticsScene(api) {
      ${mainChart(m,n,cat)}
      <div class="legend"><span><i style="background:var(--accent)"></i>${L('Actual','Sebenar')}</span>${A.cmp?`<span><i style="background:var(--ink-2);opacity:.6"></i>${L('Previous period','Tempoh sebelum')}</span>`:''}${A.fc?`<span><i style="background:var(--accent);opacity:.35"></i>${L('Forecast, an estimate','Ramalan, anggaran')}</span>`:''}</div></div>
     <div class="w an-half"><span class="cap">${L('Where the money goes','Ke mana wang pergi')}</span>${donut(cat)}<span class="say" style="margin:0">${L('Tap a slice or name to focus the chart on one product.','Ketik kepingan atau nama untuk fokus carta pada satu produk.')}</span></div>
+    <div class="w an-half"><span class="cap">${L('Most used','Paling banyak digunakan')}</span>${ranking(cat,n)}</div>
     <div class="w an-half"><span class="cap">${L('Stock runway','Landasan stok')} <span class="pill">${L('estimate','anggaran')}</span></span>${runway()}</div>
     <div class="w an-half"><span class="cap">${L('When stock is used','Bila stok digunakan')}</span>${heat()}</div>
     <div class="w an-half"><span class="cap">${L('Supplier scorecard','Kad skor pembekal')}</span>${suppliers()}</div>
-    <div class="w an-full"><span class="cap">${ic('mic',14)} ${L('What changed and why','Apa yang berubah dan sebabnya')}</span>${insights(m,n,cat,cur,prv)}</div>
+    <div class="w an-half"><span class="cap">${ic('mic',14)} ${L('What changed and why','Apa yang berubah dan sebabnya')}</span>${insights(m,n,cat,cur,prv)}</div>
    </div>
    <p class="demo-note">${L('All numbers come from your own stock records. Forecast and runway are estimates from recent use, not guarantees.','Semua nombor datang daripada rekod stok anda. Ramalan dan landasan ialah anggaran berdasarkan penggunaan terkini, bukan jaminan.')}</p>`;
   }
