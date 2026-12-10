@@ -1,8 +1,8 @@
 -- =====================================================================
--- SmartStock Intelligence — 0011 demo data with 45 days of realistic history (ADDITIVE, safe to re-run)
+-- SmartStock Intelligence — 0011 demo data with 65 days of realistic history (ADDITIVE, safe to re-run)
 -- Run AFTER 0009. (0010 is taken by the recipes branch.)
 --
--- Replaces seed_demo_fruit_shop() so the sample fruit shop looks like a real shop that has been trading for six weeks:
+-- Replaces seed_demo_fruit_shop() so the sample fruit shop looks like a real shop that has been trading for over two months (so 30D and 60D charts have a full "previous period" to compare with):
 --   * every day has usage, higher on Fri / Sat / Sun, with a little day-to-day variation (no random(): the same every time)
 --   * stock is topped up when it runs low, each delivery is its own batch; usage takes the oldest expiry first (FEFO)
 --   * a small amount spoils or expires now and then, so waste is a few ringgit a week, not hundreds
@@ -53,7 +53,7 @@ begin
       values (c, f.sku, f.name, 'kg', f.thr, f.shelf, f.price, ceil(f.daily * (f.cover + 1)))
       returning product_id into pid;
 
-    for d in reverse 45..0 loop   -- d = days ago; today (d = 0) only gets its morning delivery, no sales yet
+    for d in reverse 65..0 loop   -- d = days ago; d = 0 is today (morning delivery and a part day of sales)
       dd := today - d;
 
       -- 1. anything past its expiry date is written off (a few kg here and there)

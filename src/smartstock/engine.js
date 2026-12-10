@@ -987,14 +987,23 @@ export function mountVoiceApp(host, opts = {}) {
    later(()=>{po.step=3;notify('warn',L(`PO #${po.no} delivered`,`PO #${po.no} tiba`),L(`Say "${L('Receive','Terima')} ${fq(po.qty)} ${uw(p.unit)} ${pn(p).toLowerCase()}".`,`Sebut "${L('Receive','Terima')} ${fq(po.qty)} ${uw(p.unit)} ${pn(p).toLowerCase()}".`));if(S.scene==='ops')refresh()},16000);
   }
   function receivePO(p){const po=S.orders.find(o=>o.item===p.id&&o.step===3&&!o.done);if(po){po.done=true;notify('ok',L(`PO #${po.no} received`,`PO #${po.no} diterima`),L('Stock updated and batch recorded.','Stok dikemas kini dan kelompok direkod.'))}}
+  /* compact pipeline board: one column per step with a count and the newest orders as small chips; tap a chip for details */
   function orderTracking(){
-   if(!S.orders.length)return '';
-   return `<h2 class="h2">${L('Order tracking','Penjejakan order')}</h2>`+S.orders.map(o=>{const p=prod(o.item),st=STEPS();
-    return `<div class="po"><div class="po-h"><b>PO #${o.no} · ${fq(o.qty)} ${U(p.unit)} ${pn(p)}</b><span class="pill ${o.done?'ok':''}">${o.done?L('Received','Diterima'):o.sup}</span></div>
-    <div class="steps">${st.map((s,i)=>`<div class="st ${i<=o.step||o.done?'on':''}"><i></i>${s}</div>`).join('')}</div>
-    ${S.live?(!o.done&&isMgr()?`<div class="row"><button class="btn primary" data-pp="recvpo:${o.poId}">${L('Receive stock','Terima stok')}</button><button class="btn" data-pp="cancelpo:${o.poId}">${L('Cancel order','Batal order')}</button></div>`:''):o.step===3&&!o.done?`<div class="row"><button class="btn primary" data-say="${L('Receive','Terima')} ${fq(o.qty)} ${uw(p.unit)} ${pn(p).toLowerCase()}">${L('Receive stock','Terima stok')}</button></div>`:''}</div>`}).join('');
+   const st=STEPS(),cols=st.map(()=>[]);
+   S.orders.forEach((o,i)=>cols[o.done?3:Math.min(o.step,3)].push([o,i]));
+   return `<div class="pboard" role="list" aria-label="${L('Order progress','Kemajuan order')}">${st.map((name,c)=>{const l=cols[c];
+    return `<div class="pcol ${l.length?'on':''}" role="listitem"><div class="pcol-h"><span>${name}</span><b>${l.length}</b></div>${l.slice(0,2).map(([o,i])=>{const p=prod(o.item);return `<button class="pchip" data-po="${i}" aria-label="PO ${o.no} ${esc(pn(p))}">${esc(pn(p))}</button>`}).join('')}${l.length>2?`<small>+${l.length-2}</small>`:''}</div>`}).join('')}</div>`;
   }
-
+  function poSheet(o){
+   if(!o)return;const p=prod(o.item),st=STEPS(),cur=o.done?3:o.step,acts=[];
+   if(!o.done&&isMgr()){
+    if(S.live){acts.push({label:L('Receive stock','Terima stok'),kind:'ok',fn:()=>{hidePanel();ppAct('recvpo:'+o.poId)}},{label:L('Cancel order','Batal order'),fn:()=>{hidePanel();ppAct('cancelpo:'+o.poId)}})}
+    else if(o.step===3)acts.push({label:L('Receive stock','Terima stok'),kind:'ok',fn:()=>{hidePanel();speakSim(`${L('Receive','Terima')} ${fq(o.qty)} ${uw(p.unit)} ${pn(p).toLowerCase()}`)}});
+   }
+   panel({state:`PO #${o.no}`,title:`${fq(o.qty)} ${U(p.unit)} ${pn(p)}`,body:o.done?`${o.sup} · ${L('Received','Diterima')}`:o.sup,persist:true,
+    html:`<div class="steps">${st.map((s,i)=>`<div class="st ${i<=cur?'on':''}"><i></i>${s}</div>`).join('')}</div>`,actions:acts});
+  }
+  track(document,'click',e=>{const b=e.target.closest('[data-po]');if(b)poSheet(S.orders[+b.dataset.po])});
 
   /* real daily numbers (database function daily_metrics): metric = cost | usage | waste | stock,
      n days ending today, shift = days further back (for the 'previous period' line), cat = one product id */
