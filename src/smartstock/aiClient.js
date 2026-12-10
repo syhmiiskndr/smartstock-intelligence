@@ -1,4 +1,4 @@
-/* Talks to the SmartStock AI service (ai/service in this repo): POST /inspect with one photo.
+/* Talks to the SmartStock AI service (ai/service in this repo): POST /inspect with one photo, POST /forecast with usage history.
  * Set VITE_AI_SERVICE_URL in .env (e.g. http://localhost:8000), or save an address in the app (Fresh page, "AI service address").
  * Empty = the Fresh page keeps its "coming soon" message.
  * Do NOT put the service's AI_SERVICE_KEY in the web app: anything in the browser can be read by anyone. */
@@ -114,4 +114,20 @@ export function toScanResult(json) {
     ms: json.elapsed_ms,
     row: it.inspection_row || null,
   };
+}
+
+/** Sends the usage history from Supabase forecast_history() to POST /forecast (CatBoost).
+ * Resolves with { model_version, today, predictions:[{product_id, days:[30]}], skipped } or throws (network / http / timeout). */
+export async function forecastDemand(history, { baseUrl = aiBase(), timeoutMs = 20000 } = {}) {
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), timeoutMs);
+  try {
+    const res = await fetch(`${baseUrl}/forecast`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(history), signal: ctl.signal,
+    });
+    if (!res.ok) { const err = new Error(`HTTP ${res.status}`); err.kind = 'http'; err.status = res.status; throw err; }
+    return await res.json();
+  } finally {
+    clearTimeout(timer);
+  }
 }

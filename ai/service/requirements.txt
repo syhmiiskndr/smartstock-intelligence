@@ -3,5 +3,6 @@ uvicorn[standard]>=0.30
 python-multipart>=0.0.9
 onnxruntime>=1.18
 numpy
+catboost>=1.2     # demand forecast (POST /forecast); the service still runs vision without it
 pillow
 httpx            # only needed to run tests/test_service.py

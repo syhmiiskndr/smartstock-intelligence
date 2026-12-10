@@ -1,4 +1,4 @@
-# SmartStock AI service (vision)
+# SmartStock AI service (vision + demand forecast)
 
 One photo in, JSON out: which fruit, fresh / semi-fresh / rotten, where it is in the photo, and whether a worker
 should double-check. Runs the two ONNX models from `ml/vision` with onnxruntime (no PyTorch needed).
@@ -74,3 +74,22 @@ Keep `AI_SERVICE_KEY` on the server side. Do not put it in the website code, bec
   time, and do not use a merged box for weight estimates (`boxes_merged` > 1 means several fruit in one box).
 - Fruit that is tiny in a cluttered photo is unreliable (45% in the stress test). Ask for the fruit to fill the frame.
 - Uploading the photo to storage (`inspections.image_url`) is not done here.
+
+
+## Demand forecast: `POST /forecast`
+
+CatBoost model from `ai/training/forecast` (train it there first; it writes `models/forecast_catboost.cbm`).
+Without that file, or without `catboost` installed, `/forecast` answers 503 and vision keeps working.
+`GET /health` shows `forecast_model` (e.g. `catboost-v1`) when it is loaded.
+
+```json
+{"today": "2026-12-10", "products": [{"product_id": 1, "name": "pisang berangan", "unit": "kg", "shelf_life_days": 5,
+  "history": [9, 11, 8, 14, 16, 9, 10]}]}
+```
+`history` = completed days, oldest first, last value = yesterday (exactly what Supabase `forecast_history()` returns).
+Answer: `{"model_version": "catboost-v1", "predictions": [{"product_id": 1, "days": [30 numbers, day 1 = today]}], "skipped": []}`.
+Products with fewer than 7 days of history are listed in `skipped`.
+
+```powershell
+python tests\test_forecast.py       # should end with: ALL FORECAST CHECKS PASSED
+```

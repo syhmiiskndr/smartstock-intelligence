@@ -7,6 +7,7 @@ COPY requirements.txt .
 RUN pip install -r requirements.txt
 COPY app.py .
 COPY vision ./vision
+COPY forecast ./forecast
 COPY models ./models
 ENV MAX_CONCURRENT=1
 # Cloud Run / Render give the port in $PORT

@@ -3,6 +3,7 @@
  * and wraps the safe database functions (record_usage, receive_stock, record_waste, ...).
  * The demo account never touches this file's network calls. */
 import { supabase, supabaseConfigured } from '../lib/supabaseClient';
+import { aiConfigured, forecastDemand } from './aiClient.js';
 
 export const dataReady = supabaseConfigured;
 
@@ -52,9 +53,39 @@ const hhmm = (d) => new Date(d).toLocaleTimeString('en-GB', { hour: '2-digit', m
 let CID = null; // company id of the signed-in user, set by loadAll
 const orThrow = (r) => { if (r.error) throw r.error; return r.data || []; };
 
+/* Machine-learning forecast, once a day per user and device, in the background so the app never waits for it:
+ * Supabase forecast_history() -> AI service POST /forecast (CatBoost) -> save_demand_predictions() -> generate_forecasts().
+ * Any failure (no AI service, model missing, offline) just leaves the built-in forecast in place.
+ * When new predictions are saved it fires the window event 'ss-ml-forecast' so the screen reloads its numbers. */
+const ML_KEY = 'ss-ml-forecast';
+let mlRunning = false;
+export async function refreshMlForecast(userId, { force = false } = {}) {
+  if (!aiConfigured() || mlRunning) return false;
+  const stamp = `${userId}:${new Date().toLocaleDateString('en-CA')}`;
+  try { if (!force && localStorage.getItem(ML_KEY) === stamp) return false; } catch { /* private mode */ }
+  mlRunning = true;
+  try {
+    const h = await supabase.rpc('forecast_history');
+    if (h.error || !h.data || !(h.data.products || []).length) return false;
+    const fc = await forecastDemand(h.data);
+    if (!(fc.predictions || []).length) return false;
+    const s = await supabase.rpc('save_demand_predictions', { p: { model_version: fc.model_version, predictions: fc.predictions } });
+    if (s.error) return false;
+    await supabase.rpc('generate_forecasts', { p_force: true });
+    try { localStorage.setItem(ML_KEY, stamp); } catch { /* ignore */ }
+    try { window.dispatchEvent(new Event('ss-ml-forecast')); } catch { /* not in a browser */ }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    mlRunning = false;
+  }
+}
+
 export async function loadAll() {
   const user = await currentUser();
   if (!user) throw new Error('not signed in');
+  refreshMlForecast(user.id); // not awaited on purpose
   const since14 = new Date(Date.now() - 14 * 864e5).toISOString();
   const since7 = new Date(Date.now() - 7 * 864e5).toISOString();
 

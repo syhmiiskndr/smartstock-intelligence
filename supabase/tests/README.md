@@ -11,3 +11,6 @@ spoilage risk, draft purchase orders (no duplicates, approve/reject, no vendor, 
 tasks (writes only through functions), the manager-only activity feed (stock, changes with old/new values, completed tasks, paging) and company isolation.
 `0009_autonomy_and_settings.sql` runs after 0008; `07_autonomy_settings.sql` checks that only the owner can change rules (bad keys/values refused), suggest/draft/auto purchasing,
 per-order limit and daily cap, auto-orders attributed to SmartStock AI and never duplicated, and the low-stock / expiry alert switches.
+`0010_ml_forecast.sql` runs after 0009; `08_ml_forecast.sql` checks forecast_history (days from first use to yesterday), save_demand_predictions
+(own company only, 30 days, values clamped), generate_forecasts using today's CatBoost predictions (method `ml`, model_version `catboost-v1`) and
+falling back to stat-v1 when predictions are stale, short or the product has under 7 days of use, direct writes refused, anon refused, company isolation.

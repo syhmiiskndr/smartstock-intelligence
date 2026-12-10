@@ -1,7 +1,8 @@
 """
-SmartStock AI service - the vision endpoint.
+SmartStock AI service - vision and demand forecast.
 
     POST /inspect   photo in (multipart field "file"), JSON out: fruit, freshness, stage, box, confidence
+    POST /forecast  daily usage history in, next 30 days of predicted usage per product out (CatBoost)
     GET  /health    is the service up and are the models loaded
 
 Run it (from this folder, venv active):
@@ -13,7 +14,7 @@ Settings (environment variables, all optional):
     ALLOWED_ORIGINS     comma-separated website addresses allowed to call this from a browser
     MAX_UPLOAD_MB       biggest photo accepted (default 10)
     MAX_CONCURRENT      photos processed at the same time (default 2; keeps memory small on cheap servers)
-    MODELS_DIR          folder with detector.onnx and freshness_cls.onnx (default ./models)
+    MODELS_DIR          folder with detector.onnx, freshness_cls.onnx and forecast_catboost.cbm (default ./models)
     VISION_MODEL_VERSION  text stored in inspections.model_version (default freshness_v4)
 """
 import hmac
@@ -28,9 +29,12 @@ from pathlib import Path
 HERE = Path(__file__).parent
 sys.path.insert(0, str(HERE / "vision"))          # the vision code (predict_vision.py etc.) lives here
 
+from datetime import date                                                   # noqa: E402
+
 from fastapi import FastAPI, File, Form, Header, HTTPException, UploadFile       # noqa: E402
 from fastapi.middleware.cors import CORSMiddleware                          # noqa: E402
 from PIL import Image, UnidentifiedImageError                               # noqa: E402
+from pydantic import BaseModel, Field                                       # noqa: E402
 
 from predict_vision import VisionInspector                                  # noqa: E402
 
@@ -41,14 +45,27 @@ API_KEY = os.getenv("AI_SERVICE_KEY", "")
 ALLOWED_TYPES = {"image/jpeg", "image/png", "image/webp"}
 Image.MAX_IMAGE_PIXELS = 60_000_000               # refuse "decompression bomb" images
 
-state = {"inspector": None}
+state = {"inspector": None, "forecaster": None, "forecast_error": ""}
 slots = threading.Semaphore(int(os.getenv("MAX_CONCURRENT", "2")))
 
 
 @asynccontextmanager
 async def lifespan(app):
     state["inspector"] = VisionInspector(backend="onnx", models_dir=MODELS_DIR)   # loaded once, reused
+    _load_forecaster()
     yield
+
+
+def _load_forecaster():
+    """The demand model is optional: without it (or without catboost installed) /forecast answers 503 and the
+    app keeps its own forecast. Vision is not affected."""
+    if state["forecaster"] is None:
+        try:
+            from forecast.predictor import DemandForecaster
+            state["forecaster"] = DemandForecaster(MODELS_DIR)
+        except Exception as e:                              # missing file, catboost not installed, old model
+            state["forecast_error"] = str(e)
+    return state["forecaster"]
 
 
 app = FastAPI(title="SmartStock AI service", version=MODEL_VERSION, lifespan=lifespan)
@@ -72,7 +89,9 @@ def _row(item):
 
 @app.get("/health")
 def health():
-    return {"status": "ok" if state["inspector"] else "starting", "model_version": MODEL_VERSION}
+    fc = state["forecaster"]
+    return {"status": "ok" if state["inspector"] else "starting", "model_version": MODEL_VERSION,
+            "forecast_model": fc.version if fc else None}
 
 
 @app.post("/inspect")
@@ -108,3 +127,34 @@ def inspect(file: UploadFile = File(...), expected_fruit: str = Form(default="")
     result["model_version"] = MODEL_VERSION
     result["elapsed_ms"] = round((time.perf_counter() - start) * 1000)
     return result
+
+
+class ForecastProduct(BaseModel):
+    product_id: int
+    name: str = ""
+    unit: str = "kg"
+    shelf_life_days: float | None = None
+    history: list[float] = Field(default_factory=list, max_length=400)   # completed days, oldest first, last = yesterday
+
+
+class ForecastRequest(BaseModel):
+    today: date | None = None                       # the company's today (Supabase forecast_history gives it)
+    products: list[ForecastProduct] = Field(default_factory=list, max_length=500)
+
+
+@app.post("/forecast")
+def forecast(req: ForecastRequest, x_api_key: str = Header(default="")):
+    """Predicted usage for the next 30 days (day 1 = today) per product, from the CatBoost model.
+    Products with fewer than 7 days of usage are listed in `skipped` (the app keeps its own forecast for them)."""
+    if API_KEY and not hmac.compare_digest(x_api_key, API_KEY):
+        raise HTTPException(401, "missing or wrong x-api-key")
+    fc = _load_forecaster()
+    if fc is None:
+        raise HTTPException(503, "forecast model not available: " + state["forecast_error"])
+    start = time.perf_counter()
+    try:
+        preds, skipped = fc.predict([p.model_dump() for p in req.products], req.today or date.today())
+    except Exception:
+        raise HTTPException(500, "could not forecast")
+    return {"model_version": fc.version, "today": (req.today or date.today()).isoformat(), "predictions": preds,
+            "skipped": skipped, "elapsed_ms": round((time.perf_counter() - start) * 1000)}
