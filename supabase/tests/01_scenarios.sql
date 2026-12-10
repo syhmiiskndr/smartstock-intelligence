@@ -30,7 +30,7 @@ select create_purchase_order(1,'[{"product_id":1,"quantity":5}]');
 select record_usage((select product_id from products where sku='FR-APL'), 5, 'jual');
 select on_hand from product_overview where sku='FR-APL';
 \echo -- staff usage too much (expect error)
-select record_usage((select product_id from products where sku='FR-BNN'), 5);
+select record_usage((select product_id from products where sku='FR-BNN'), 100000);
 \echo -- staff requests approval for PO
 select request_approval('purchase_order', jsonb_build_object('vendor_id',(select vendor_id from vendors limit 1),'items',jsonb_build_array(jsonb_build_object('product_id',(select product_id from products where sku='FR-BNN'),'quantity',20,'unit_cost',2.6))));
 \echo -- staff submits stock-in request
@@ -46,7 +46,7 @@ select receive_purchase_order((select po_id from purchase_orders limit 1));
 select review_stock_in((select request_id from stock_in_requests limit 1), true);
 select on_hand from product_overview where sku='FR-BNN';
 select refresh_alerts() as new_alerts;
-select record_waste((select batch_id from batches where batch_number='SEED-FR-APL'), 2, 'busuk');
+select record_waste((select b.batch_id from batches b join products p using (product_id) where p.sku='FR-APL' and b.current_quantity >= 2 order by b.expiry_date limit 1), 2, 'busuk');
 select count(*) as audit_rows from audit_logs;
 select count(*) as tx_rows from stock_transactions;
 

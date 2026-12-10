@@ -282,8 +282,9 @@ export function mountVoiceApp(host, opts = {}) {
   const who=()=>S.me?S.me.name:'';
   const roleName=r=>r==='owner'?L('Owner','Pemilik'):r==='admin'?'Admin':L('Staff','Staf');
   /* days of stock left: the forecast (day by day, weekday-aware) once there is usage history, else balance / average use */
-  const runDays=p=>p.fc&&p.fc.method!=='rules'?(p.fc.days==null?31:p.fc.days):p.qty/p.avg;
-  const eta=p=>{const d=runDays(p),h=d*24;return d>30?L('over 30 days','lebih 30 hari'):h<1?L('under 1 hour','kurang 1 jam'):h<36?Math.round(h)+L(' hours',' jam'):(h/24).toFixed(1)+L(' days',' hari')};
+  /* nothing on the shelf means 0 days, whatever an older forecast row still says */
+  const runDays=p=>p.qty<=0?0:p.fc&&p.fc.method!=='rules'?(p.fc.days==null?31:p.fc.days):p.qty/p.avg;
+  const eta=p=>{const d=runDays(p),h=d*24;return p.qty<=0?L('0 days','0 hari'):d>30?L('over 30 days','lebih 30 hari'):h<1?L('under 1 hour','kurang 1 jam'):h<36?Math.round(h)+L(' hours',' jam'):(h/24).toFixed(1)+L(' days',' hari')};
   /* what the forecast is based on, shown next to every prediction so people know how much to trust it */
   const aiTag=p=>{const f=p.fc;if(!f)return '';
    if(f.method==='rules')return L('AI learning: no usage yet, using your reorder level','AI belajar: belum ada penggunaan, guna paras susun semula anda');

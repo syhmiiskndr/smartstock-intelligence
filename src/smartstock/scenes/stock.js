@@ -7,7 +7,7 @@ export default function stockScene(api) {
    const ln=P.filter(isLow).length,en=P.filter(isExp).length;
    const items=P.map((p,i)=>{
     const m=ringMetrics(p),tone=itemTone(p),dim=f==='low'?!isLow(p):f==='exp'?!isExp(p):false;
-    const st=isLow(p)?L(`Low · ${eta(p)} left`,`Rendah · ${eta(p)}`):isExp(p)?L(`Expires in ${p.exp} days`,`Luput ${p.exp} hari`):L('Healthy','Baik');
+    const st=p.qty<=0?L('Out of stock','Stok habis'):isLow(p)?L(`Low · ${eta(p)} left`,`Rendah · ${eta(p)}`):isExp(p)?L(`Expires in ${p.exp} days`,`Luput ${p.exp} hari`):L('Healthy','Baik');
     const tp=m.map(r=>`${r.label} ${r.val}`).join('  ·  ');
     const pct=clamp(p.qty/p.cap*100,3,100),mn=clamp(p.reorder/p.cap*100,0,100),fdot=p.exp<=3?'bad':p.exp<=7?'warn':'ok';
     return `<button class="rg ${dim?'dim':''} ${S.pulse===p.id?'pulse':''}" data-jar="${p.id}" data-tip="${esc(tp)}" aria-label="${pn(p)} ${fq(p.qty)} ${U(p.unit)}"><span class="rg-top"><span class="nm">${pn(p)}</span><span class="qv"><b>${fq(p.qty)}</b><small>${U(p.unit)}</small></span></span><span class="lvbar ${tone}"><i style="--w:${pct.toFixed(1)}%;animation-delay:${i*60}ms"></i><u style="left:${mn.toFixed(1)}%"></u></span><span class="rg-bot"><span class="st ${tone}">${st}</span><span class="fd ${fdot}" title="${L('Freshness','Kesegaran')}"><i></i>${p.exp>=14?L('Fresh','Segar'):p.exp+L('d','h')}</span></span></button>`}).join('');
