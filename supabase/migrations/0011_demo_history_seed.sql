@@ -39,7 +39,7 @@ begin
       ('FR-APL','Epal Fuji',        3,  8, 14,  8.90,  5.50, 4.0, 3.0, 9.0, 0),
       ('FR-ORG','Oren Sunkist',     3, 10, 14,  7.50,  4.80, 5.0, 3.0, 9.0, 0),
       ('FR-BNN','Pisang Berangan',  1,  6,  7,  4.50,  2.60, 3.0, 2.5, 3.5, 0),
-      ('FR-WML','Tembikai',         2, 12,  10,  3.20,  1.60, 6.0, 2.0, 5.0, 0),
+      ('FR-WML','Tembikai',         2, 12,  10,  3.20,  1.60, 6.0, 2.4, 5.0, 0),
       ('FR-PPY','Betik',            2,  6,  9,  3.80,  2.00, 3.0, 2.0, 4.0, 0),
       ('FR-MNG','Mangga Harumanis', 1,  4,  8, 12.00,  7.50, 2.0, 1.5, 3.0, 1),
       ('FR-GRP','Anggur Merah',     3,  4,  10, 18.00, 11.00, 2.0, 2.0, 4.0, 0),
@@ -73,11 +73,11 @@ begin
       if onhand <= f.daily * f.trig and d >= f.stop then
         qty := round(f.daily * f.cover - onhand, 1);
         if qty >= f.daily then
-          cost := round(f.cost * (0.95 + ((d * 3 + pid::int) % 5) / 50.0), 1);   -- 1 decimal, so quantity x cost is exact to the sen
+          cost := round(f.cost * (0.95 + ((d * 3 + n) % 5) / 50.0), 1);   -- 1 decimal, so quantity x cost is exact to the sen
           ts := ((dd + time '08:00') at time zone tz);
           insert into batches(company_id, product_id, vendor_id, batch_number, initial_quantity, current_quantity, unit_cost,
                               received_date, expiry_date, status)
-            values (c, pid, case when (d + pid::int) % 11 = 0 then vs[1 + (f.vend % 3)] else vid end,
+            values (c, pid, case when (d + n) % 11 = 0 then vs[1 + (f.vend % 3)] else vid end,
                     'DEMO-' || f.sku || '-' || to_char(dd, 'MMDD'), qty, qty, cost, dd, dd + f.shelf, 'active')
             returning batch_id into bid;
           insert into stock_transactions(company_id, batch_id, user_id, transaction_type, quantity_change, notes, created_at)
@@ -88,7 +88,7 @@ begin
 
       -- 3. the day's sales in four slots (morning, lunch, afternoon, evening), oldest expiry first; Pineapple slows down this week.
       --    Today only has the morning and lunch sales so far (40% of a day), so Cost / Usage / Waste cards are not empty.
-      dem_total := round(f.daily * wf[extract(dow from dd)::int + 1] * (0.85 + ((d * 7 + pid::int) % 7) / 20.0)
+      dem_total := round(f.daily * wf[extract(dow from dd)::int + 1] * (0.85 + ((d * 7 + n) % 7) / 20.0)
                          * case when f.sku = 'FR-PNP' and d >= 1 and d <= 6 then 0.35 else 1 end
                          * case when d = 0 then 0.8 else 1 end, 1);
       for sl in 1..4 loop
@@ -110,12 +110,12 @@ begin
       end loop;
 
       -- 4. now and then a small amount is spoiled (bruised, dropped)
-      if d >= 1 and (d * 5 + pid::int) % 23 = 0 then
+      if d >= 1 and (d * 5 + n) % 23 = 0 then
         select batch_id, current_quantity, unit_cost into b from batches
          where company_id = c and product_id = pid and status = 'active' and current_quantity > 1 and expiry_date >= dd
          order by expiry_date limit 1;
         if found then
-          qty := round(least(b.current_quantity - 0.5, 0.6 + ((d + pid::int) % 4) * 0.3), 1);
+          qty := round(least(b.current_quantity - 0.5, 0.6 + ((d + n) % 4) * 0.3), 1);
           ts := ((dd + time '16:30') at time zone tz);
           insert into stock_transactions(company_id, batch_id, user_id, transaction_type, quantity_change, notes, created_at)
             values (c, b.batch_id, auth.uid(), 'waste', -qty, 'spoiled', ts) returning transaction_id into txid;
