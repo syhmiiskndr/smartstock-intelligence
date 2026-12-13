@@ -7,6 +7,7 @@ import MARKUP from './markup.js';
 import * as DB from './data.js';
 import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
+import { buildPiles } from './stockPile.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl, inspectPhoto, toScanResult } from './aiClient.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
@@ -334,7 +335,7 @@ export function mountVoiceApp(host, opts = {}) {
    stage.innerHTML=(S.live&&!P.length&&EMPTY_OK.includes(S.scene)?emptyScene:SCENES[S.scene]||missingScene)();
    if(bloom){stage.classList.remove('bloom');void stage.offsetWidth;stage.classList.add('bloom');stage.scrollTop=0}
    if(S.scene==='ops')bindOps();
-   if(S.scene==='home'&&S.role!=='staff'){if(bloom)S.pl.shown=0;plCount()}
+   if(S.scene==='home'&&S.role!=='staff'){if(bloom){S.pl.shown=0;S.pl.seed=Math.random()*1e9|0;S.pl.dropAt=Date.now()}plCount();piles(bloom)}
    renderPetals();
    if(S.scene==='fresh')attachCam();
   }
@@ -348,14 +349,17 @@ export function mountVoiceApp(host, opts = {}) {
    [...a.attributes].forEach(t=>{if(!b.hasAttribute(t.name))a.removeAttribute(t.name)});
    [...b.attributes].forEach(t=>{if(a.getAttribute(t.name)!==t.value)a.setAttribute(t.name,t.value)});
    if(a.id==='pl-day'){a.value=b.getAttribute('value');return}
+   if(a.classList.contains('pl-pile'))return; /* its fruit are drawn by buildPiles, not by the template */
    const ac=[...a.childNodes],bc=[...b.childNodes];
    bc.forEach((n,i)=>ac[i]?morph(ac[i],n):a.appendChild(n.cloneNode(true)));
    ac.slice(bc.length).forEach(n=>n.remove());
   }
+  /* the stock room tiles fill with sticker fruit; on every visit to Home they fall in, other redraws keep them still */
+  function piles(drop){const t=drop?0:Date.now()-(S.pl.dropAt||0);requestAnimationFrame(()=>buildPiles(stage,{animate:drop||t<2600,seed:S.pl.seed||1,elapsed:t}))}
   function plPatch(){
    const root=stage.querySelector('.pl');if(!root||!SCENES[S.scene])return;
    const t=document.createElement('div');t.innerHTML=SCENES[S.scene]();const nr=t.querySelector('.pl');
-   if(nr){morph(root,nr);plCount()}
+   if(nr){morph(root,nr);plCount();piles(false)}
   }
   function plCount(){
    const el=stage.querySelector('.pl-score');if(!el)return;
