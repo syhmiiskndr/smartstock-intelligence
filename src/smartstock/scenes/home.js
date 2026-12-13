@@ -67,7 +67,7 @@ export default function homeScene(api) {
    const tiles=rows.map(r=>{const p=r.p,fill=clamp(r.q/p.cap*100,3,100),bad=r.out||r.low,warn=!bad&&(r.soon||r.expiring||r.expired),k=bad?'bad':warn?'warn':'ok';
     const dim=(PL.filter==='stock'&&!(bad||r.soon))||(PL.filter==='fresh'&&!(r.expiring||r.expired));
     const big=r.out?L('Out','Habis'):r.daysNow<1?Math.max(1,Math.round(r.daysNow*24))+L('h','j'):nf(r.daysNow)+L('d','h');
-    const sm=`${nf(r.q)} ${U(p.unit)}`+(r.expiring?` · ${L('expires','luput')} ${p.exp-d<=1?L('soon','segera'):L('in ','dalam ')+Math.round(p.exp-d)+L('d','h')}`:r.expired?` · ${L('expired','luput')}`:'');
+    const sm=`${nf(r.q)} ${U(p.unit)}`+(r.expiring?` · ${L('exp','luput')} ${p.exp-d<=1?L('soon','segera'):Math.round(p.exp-d)+L('d','h')}`:r.expired?` · ${L('expired','luput')}`:'');
     return `<button class="pl-tile k-${k} ${PL.sel===p.id?'sel':''} ${bad&&d===0?'pulse':''}" data-pl="sel" data-id="${p.id}" aria-pressed="${PL.sel===p.id}" aria-label="${esc(pn(p))}, ${big}" style="opacity:${dim?.35:1}"><span class="pl-liquid" style="height:${fill}%"></span><span class="pl-wline" style="bottom:calc(${fill}% - 2px)"></span><span class="pl-pile" data-id="${p.id}" data-fill="${Math.round(fill)}" data-kind="${stickerKind(p)}" aria-hidden="true"></span><span class="pl-tc"><span class="pl-th"><b>${pn(p)}</b><i></i></span><span class="pl-tb"><b>${big}</b><small>${sm}</small></span></span></button>`}).join('');
    const r=rows.find(x=>x.p.id===PL.sel)||rows[0],p=r.p,bad=r.out||r.low,gap=Math.max(0,r.lead*24-r.days0*24),sug=suggest(p),price=fin?` · ${rm0(sug*p.cost)}`:'';
    let story;
