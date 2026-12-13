@@ -335,7 +335,7 @@ export function mountVoiceApp(host, opts = {}) {
    stage.innerHTML=(S.live&&!P.length&&EMPTY_OK.includes(S.scene)?emptyScene:SCENES[S.scene]||missingScene)();
    if(bloom){stage.classList.remove('bloom');void stage.offsetWidth;stage.classList.add('bloom');stage.scrollTop=0}
    if(S.scene==='ops')bindOps();
-   if(S.scene==='home'&&S.role!=='staff'){if(bloom){S.pl.shown=0;S.pl.seed=Math.random()*1e9|0;S.pl.dropAt=Date.now()}plCount();piles(bloom)}
+   if(S.scene==='home'&&S.role!=='staff'){if(bloom){S.pl.picked=false;S.pl.shown=0;S.pl.seed=Math.random()*1e9|0;S.pl.dropAt=Date.now()}plCount();piles(bloom)}
    renderPetals();
    if(S.scene==='fresh')attachCam();
   }
@@ -373,7 +373,7 @@ export function mountVoiceApp(host, opts = {}) {
   function pulseUse(id){const p=prod(id);if(!p||S.pl.used[id])return false;S.pl.used[id]=true;log(`Use ${p.en||p.name} first`,L('Use first','Guna dahulu'),L('Done','Dilaksana'));return true}
   function plAct(k,id,el){
    const PL=S.pl;
-   if(k==='sel')PL.sel=id;
+   if(k==='sel'){PL.sel=id;PL.picked=true}
    else if(k==='filter')PL.filter=PL.filter===id?null:id;
    else if(k==='order'){if(pulseOrder(id))plToast(L(`${pn(prod(id))} ordered`,`${pn(prod(id))} diorder`))}
    else if(k==='use'){if(pulseUse(id))plToast(L(`${pn(prod(id))} marked to use first`,`${pn(prod(id))} ditanda guna dahulu`))}
