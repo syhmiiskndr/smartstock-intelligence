@@ -1,4 +1,5 @@
 /* Scene "home" – one file per page. Receives the shared engine API and returns its render functions. */
+import { SPRITE, stickerKind } from '../stockPile.js';
 export default function homeScene(api) {
   const { S, L, sayHint, examples, ic, ringSet, P, costToday, costAvg, pending, clamp, seriesN, series, pn, eta, runDays, aiTag, esc, orderSay, suggest, U, fq, greet, rm0, canFin, isOwner, who, stockValue, taskText } = api;
 
@@ -67,7 +68,7 @@ export default function homeScene(api) {
     const dim=(PL.filter==='stock'&&!(bad||r.soon))||(PL.filter==='fresh'&&!(r.expiring||r.expired));
     const big=r.out?L('Out','Habis'):r.daysNow<1?Math.max(1,Math.round(r.daysNow*24))+L('h','j'):nf(r.daysNow)+L('d','h');
     const sm=`${nf(r.q)} ${U(p.unit)}`+(r.expiring?` · ${L('expires','luput')} ${p.exp-d<=1?L('soon','segera'):L('in ','dalam ')+Math.round(p.exp-d)+L('d','h')}`:r.expired?` · ${L('expired','luput')}`:'');
-    return `<button class="pl-tile k-${k} ${PL.sel===p.id?'sel':''} ${bad&&d===0?'pulse':''}" data-pl="sel" data-id="${p.id}" aria-pressed="${PL.sel===p.id}" aria-label="${esc(pn(p))}, ${big}" style="opacity:${dim?.35:1}"><span class="pl-liquid" style="height:${fill}%"></span><span class="pl-wline" style="bottom:calc(${fill}% - 2px)"></span><span class="pl-tc"><span class="pl-th"><b>${pn(p)}</b><i></i></span><span class="pl-tb"><b>${big}</b><small>${sm}</small></span></span></button>`}).join('');
+    return `<button class="pl-tile k-${k} ${PL.sel===p.id?'sel':''} ${bad&&d===0?'pulse':''}" data-pl="sel" data-id="${p.id}" aria-pressed="${PL.sel===p.id}" aria-label="${esc(pn(p))}, ${big}" style="opacity:${dim?.35:1}"><span class="pl-liquid" style="height:${fill}%"></span><span class="pl-wline" style="bottom:calc(${fill}% - 2px)"></span><span class="pl-pile" data-id="${p.id}" data-fill="${Math.round(fill)}" data-kind="${stickerKind(p)}" aria-hidden="true"></span><span class="pl-tc"><span class="pl-th"><b>${pn(p)}</b><i></i></span><span class="pl-tb"><b>${big}</b><small>${sm}</small></span></span></button>`}).join('');
    const r=rows.find(x=>x.p.id===PL.sel)||rows[0],p=r.p,bad=r.out||r.low,gap=Math.max(0,r.lead*24-r.days0*24),sug=suggest(p),price=fin?` · ${rm0(sug*p.cost)}`:'';
    let story;
    if(r.ord)story=L(`You ordered ${fq(r.ord)} ${U(p.unit)}. ${p.sup} delivers in ${r.lead} day${r.lead>1?'s':''}.${gap>0?` Stock still runs out about ${Math.round(gap)} hours before it arrives, so order earlier next time.`:' It arrives before you run out.'}`,`Anda order ${fq(r.ord)} ${U(p.unit)}. ${p.sup} hantar dalam ${r.lead} hari.${gap>0?` Stok masih habis kira-kira ${Math.round(gap)} jam sebelum tiba, jadi order lebih awal lain kali.`:' Ia tiba sebelum stok habis.'}`);
@@ -91,7 +92,7 @@ export default function homeScene(api) {
    const headline=gain===0?(d===0?L('Everything that needs you is handled. Nice work.','Semua yang perlukan anda sudah diurus. Syabas.'):L('With your actions in place, this is how the next days look.','Dengan tindakan anda, beginilah hari-hari seterusnya.'))
      :(own?L(`${d===0?'Right now':dayLabel} ${need} thing${need===1?'':'s'} need${need===1?'s':''} you. Fix ${need===1?'it':'them'} and the score climbs to ${best}.`,`${d===0?'Sekarang':dayLabel} ${need} perkara perlukan anda. Selesaikan dan skor naik ke ${best}.`):L(`${need} thing${need===1?'':'s'} to sort out. Doing ${need===1?'it':'them'} lifts readiness to ${best}.`,`${need} perkara untuk diselesaikan. Buat semuanya, kesediaan naik ke ${best}.`));
    const dstr=new Date().toLocaleDateString(S.lang==='ms'?'ms-MY':'en-GB',{weekday:'long',day:'numeric',month:'long'});
-   return `<div class="pl t-${tone}">
+   return `<div class="pl t-${tone}">${SPRITE}
    <section class="pl-hero" aria-label="${L('Business pulse','Denyut bisnes')}">
     <div class="pl-left">
      <div><div class="pl-date">${dstr}</div><h1 class="pl-h1">${greet()}, ${who()}</h1></div>

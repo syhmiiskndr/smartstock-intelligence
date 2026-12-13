@@ -670,6 +670,10 @@
 @keyframes pl-pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,59,48,.45)}60%{box-shadow:0 0 0 12px rgba(255,59,48,0)}}
 #ss-root .pl-liquid{position:absolute;left:0;right:0;bottom:0;background:linear-gradient(180deg,color-mix(in srgb,var(--k) 34%,transparent),color-mix(in srgb,var(--k) 16%,transparent));transition:height .7s cubic-bezier(.2,.8,.2,1)}
 #ss-root .pl-wline{position:absolute;left:0;right:0;height:2px;background:var(--k);opacity:.7;transition:bottom .7s cubic-bezier(.2,.8,.2,1)}
+#ss-root .pl-pile{position:absolute;inset:0;pointer-events:none}
+#ss-root .pl-th b,#ss-root .pl-tb b,#ss-root .pl-tb small{text-shadow:0 0 3px var(--surface),0 0 7px var(--surface),0 1px 2px var(--surface)}
+#ss-root .pl-pile .st{position:absolute;overflow:visible;will-change:transform}
+#ss-root .st .ol{--a:#fff;--b:#fff;--c:#fff;--d:#fff;fill:#fff;stroke:#fff;stroke-width:5;stroke-linejoin:round;stroke-linecap:round}
 #ss-root .pl-tc{position:relative;display:flex;flex-direction:column;justify-content:space-between;height:100%;padding:13px 14px;box-sizing:border-box}
 #ss-root .pl-th{display:flex;justify-content:space-between;align-items:center;gap:6px}
 #ss-root .pl-th b{font-size:14.5px;font-weight:700}#ss-root .pl-th i{width:10px;height:10px;border-radius:50%;background:var(--k);flex:none}
