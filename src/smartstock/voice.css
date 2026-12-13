@@ -718,7 +718,7 @@
 #ss-root .pl-kpi em.warn{color:#a85a00}#ss-root .pl-kpi em.ok{color:#1b6f36}
 @media (prefers-color-scheme:dark){#ss-root:not([data-theme="light"]) .pl-kpi em.warn{color:#FF9F0A}#ss-root:not([data-theme="light"]) .pl-kpi em.ok{color:#30D158}}
 #ss-root[data-theme="dark"] .pl-kpi em.warn{color:#FF9F0A}#ss-root[data-theme="dark"] .pl-kpi em.ok{color:#30D158}
-@media(max-width:640px){#ss-root .pl-hero{padding:20px;border-radius:26px}#ss-root .pl-score{font-size:92px}#ss-root .pl-left{max-width:none}#ss-root .pl-story{padding:20px}#ss-root .pl-tile{height:120px}}
+@media(max-width:640px){#ss-root .pl-hero{padding:20px;border-radius:26px}#ss-root .pl-score{font-size:92px}#ss-root .pl-left{max-width:none}#ss-root .pl-story{padding:20px}#ss-root .pl-tile{height:128px}}
 
 /* ---- company setup, forms, team and supplier management ---- */
 #ss-root .lg-link{background:none;border:0;color:#9CD2FF;font:500 13.5px var(--font);cursor:pointer;padding:6px;text-align:center}
