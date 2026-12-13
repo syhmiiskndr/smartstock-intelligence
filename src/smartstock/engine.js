@@ -1053,6 +1053,7 @@ export function mountVoiceApp(host, opts = {}) {
 
   track(document,'click',e=>{
    let b;
+   if(S.pl.picked&&!e.target.closest('#stage .pl-tile')){S.pl.picked=false;plPatch()}
    if(b=e.target.closest('#stage [data-range]')){S.range=+b.dataset.range;refresh()}
    if(b=e.target.closest('#stage [data-pl]')){plAct(b.dataset.pl,b.dataset.id,b)}
    if(b=e.target.closest('#stage [data-an-go]')){S.an.metric=b.dataset.anGo;go('analytics')}
