@@ -13,6 +13,15 @@ grant usage on schema public, auth to anon, authenticated;
 alter default privileges in schema public grant execute on functions to anon, authenticated;
 alter default privileges in schema public grant all on tables to anon, authenticated;
 
+-- storage: just enough of Supabase's storage schema for the item-images bucket policies
+create schema if not exists storage;
+create table storage.buckets(id text primary key, name text, public boolean, file_size_limit bigint, allowed_mime_types text[]);
+create table storage.objects(id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid default auth.uid());
+alter table storage.objects enable row level security;
+create or replace function storage.foldername(name text) returns text[] language sql immutable as
+$$ select (string_to_array(name, '/'))[1:array_length(string_to_array(name, '/'), 1) - 1] $$;
+grant usage on schema storage to anon, authenticated; grant all on all tables in schema storage to authenticated;
+
 create table companies(company_id bigint generated always as identity primary key, company_name text not null, registration_number text, created_at timestamptz default now(), deleted_at timestamptz);
 create table profiles(user_id uuid primary key references auth.users(id), company_id bigint references companies, full_name text, email text, role text, is_active boolean default true, created_at timestamptz default now());
 create table categories(category_id bigint generated always as identity primary key, company_id bigint references companies, category_name text);
