@@ -12,3 +12,4 @@ tasks (writes only through functions), the manager-only activity feed (stock, ch
 `0012_item_images.sql` (after 0011) adds `products.image_url` to the view and the item-images bucket policies; `08_item_images.sql` checks the owner-only add/see/delete rules and company isolation (the stub fakes the storage tables).
 `0009_autonomy_and_settings.sql` runs after 0008; `07_autonomy_settings.sql` checks that only the owner can change rules (bad keys/values refused), suggest/draft/auto purchasing,
 per-order limit and daily cap, auto-orders attributed to SmartStock AI and never duplicated, and the low-stock / expiry alert switches.
+`0013_demo_pictures.sql` runs after 0012; `09_demo_pictures.sql` checks that the demo skus get their sticker path on insert (so "Reset demo data" keeps them), other skus and existing pictures are untouched.

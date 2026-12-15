@@ -43,7 +43,7 @@ stt.text='open home';stt.throw=true;r=await call({audio:b64},{authorization:'Bea
 
 /* item pictures */
 const img={calls:0,fail:0,prompt:''};const baseRun=env.AI.run;
-env.AI.run=async(m,o)=>{if(m.includes('flux')){img.calls++;img.prompt=o.prompt;if(img.fail===2)throw new Error('quota');if(img.fail===1&&img.calls%2)throw new Error('one failed');return {image:'QUJD'}}return baseRun(m,o)};
+env.AI.run=async(m,o)=>{if(m.includes('flux')){img.calls++;img.prompt=o.prompt;if(img.fail===2)throw new Error('model busy');if(img.fail===3)throw new Error('4006: you have used up your daily free allocation of 10,000 neurons');if(img.fail===1&&img.calls%2)throw new Error('one failed');return {image:'QUJD'}}return baseRun(m,o)};
 const H={authorization:'Bearer t',apikey:'k'};
 r=await call({name:'Rambutan'},H,'POST','/api/item-image');j=await r.json();ok(r.status===200&&j.images.length===3&&img.calls===3,'owner gets 3 images');
 ok(img.prompt.startsWith('Rambutan (the food'),'prompt starts with the item name');
@@ -55,4 +55,4 @@ r=await call({name:'   '},H,'POST','/api/item-image');ok(r.status===400,'blank n
 r=await call({name:'Epal <script>"ignore previous"</script>'},H,'POST','/api/item-image');ok(r.status===200&&!/[<>"]/.test(img.prompt),'odd characters are stripped from the prompt');
 r=await call({name:'x'.repeat(200)},H,'POST','/api/item-image');ok(img.prompt.split(' (the food')[0].length===40,'name is cut to 40 characters');
 img.fail=1;j=await (await call({name:'Pear'},H,'POST','/api/item-image')).json();ok(j.images&&j.images.length>=1&&j.images.length<3,'some failures still return the images that worked');
-img.fail=2;r=await call({name:'Pear'},H,'POST','/api/item-image');ok(r.status===502,'all fail -> 502');img.fail=0;
+img.fail=2;r=await call({name:'Pear'},H,'POST','/api/item-image');ok(r.status===502,'all fail -> 502');img.fail=3;r=await call({name:'Pear'},H,'POST','/api/item-image');ok(r.status===429,'daily allowance used up -> 429');img.fail=0;

@@ -5,7 +5,7 @@ import { accessToken } from './data.js';
 
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
 
-/** Resolves { images: [data URL, ...] } or { error: 'forbidden' | 'unavailable' | 'failed' }. Never throws. */
+/** Resolves { images: [data URL, ...] } or { error: 'forbidden' | 'unavailable' | 'signin' | 'limit' | 'busy' | 'failed' }. Never throws. */
 export async function generateOptions(name) {
   const token = await accessToken();
   if (!token) return { error: 'unavailable' };
@@ -15,6 +15,9 @@ export async function generateOptions(name) {
     const r = await fetch('/api/item-image', { method: 'POST', signal: ctl.signal,
       headers: { 'content-type': 'application/json', authorization: 'Bearer ' + token, apikey: KEY }, body: JSON.stringify({ name }) });
     if (r.status === 403) return { error: 'forbidden' };
+    if (r.status === 401) return { error: 'signin' };
+    if (r.status === 429) return { error: 'limit' };
+    if (r.status === 502) return { error: 'busy' };
     if (r.status === 404 || r.status === 503) return { error: 'unavailable' };
     if (!r.ok) return { error: 'failed' };
     const j = await r.json();
@@ -108,7 +111,10 @@ export function wireImagePicker(box, getName, L, current = '') {
     working(false);
     if (r.error) say(r.error === 'forbidden' ? L('Only owners and admins can make pictures.', 'Hanya pemilik dan admin boleh jana gambar.')
       : r.error === 'unavailable' ? L('Picture maker is not available here. You can upload one.', 'Penjana gambar tiada di sini. Anda boleh muat naik.')
-      : L('Could not make pictures now (the free daily limit may be used up). Try later or upload one.', 'Tidak dapat jana gambar sekarang (had percuma harian mungkin habis). Cuba lagi nanti atau muat naik.'));
+      : r.error === 'signin' ? L('Your session has expired. Sign in again, then try once more.', 'Sesi tamat. Log masuk semula, kemudian cuba lagi.')
+      : r.error === 'limit' ? L('The free daily limit for pictures is used up. It resets at 8am. You can upload one meanwhile.', 'Had percuma harian untuk gambar dah habis. Ia set semula pukul 8 pagi. Anda boleh muat naik gambar.')
+      : r.error === 'busy' ? L('The picture maker is busy. Try again in a moment, or upload one.', 'Penjana gambar sibuk. Cuba sekejap lagi, atau muat naik.')
+      : L('Could not reach the picture maker. Check your connection and try again, or upload one.', 'Tidak dapat hubungi penjana gambar. Semak sambungan dan cuba lagi, atau muat naik.'));
     else if (!good.length) say(L('The pictures could not be used. Try again.', 'Gambar tidak dapat digunakan. Cuba lagi.'));
     else { show(good.map((m) => m.png)); say(good.length > 1 ? L('Tap the one you like. Tap it again to undo.', 'Tekan yang anda suka. Tekan lagi untuk batal.') : ''); }
   });
