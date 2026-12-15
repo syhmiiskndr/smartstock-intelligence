@@ -50,7 +50,8 @@ export default {
       if (!q) return json({ error: 'bad_request' }, 400);
       const done = await Promise.allSettled(Array.from({ length: IMAGE_COUNT }, () => env.AI.run(IMAGE_MODEL, { prompt: imagePrompt(q.name), steps: 4 })));
       const images = done.map((d) => d.status === 'fulfilled' && d.value && d.value.image).filter((x) => typeof x === 'string' && x);
-      return images.length ? json({ images }) : json({ error: 'ai_failed' }, 502); // out of free allowance or model down: the form keeps the default fruit
+      const limit = done.some((d) => d.status === 'rejected' && /4006|daily free allocation/i.test(String((d.reason && d.reason.message) || d.reason)));
+      return images.length ? json({ images }) : limit ? json({ error: 'ai_limit' }, 429) : json({ error: 'ai_failed' }, 502); // 429 = free daily allowance used up; 502 = model busy or down
     }
 
     if (url.pathname === '/api/transcribe') {
