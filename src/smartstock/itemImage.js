@@ -1,12 +1,9 @@
 /* Item pictures. The owner asks our Worker (/api/item-image) for a few AI pictures, picks one, and it is turned into a small
    sticker here in the browser (white background removed, white outline added). Uploaded photos get the same treatment.
-   Stickers are kept on this device (localStorage) until the database has a place for them. */
+   The chosen sticker travels to the database layer (data.js) as a data URL in the form's hidden #fm-img field. */
 import { accessToken } from './data.js';
 
 const KEY = import.meta.env.VITE_SUPABASE_ANON_KEY || import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY || '';
-const LS = 'ss-img-';
-export const getSticker = (id) => { try { return localStorage.getItem(LS + id) || ''; } catch { return ''; } };
-export const saveSticker = (id, png) => { try { localStorage.setItem(LS + id, png); } catch { /* storage full or private mode: the default fruit is used */ } };
 
 /** Resolves { images: [data URL, ...] } or { error: 'forbidden' | 'unavailable' | 'failed' }. Never throws. */
 export async function generateOptions(name) {
@@ -74,7 +71,7 @@ export const imagePickerHtml = (L) => `<div class="fm-img"><span class="fm-lab">
 <div class="fi-grid"></div><p class="fi-note" role="status"></p><input type="hidden" id="fm-img"></div>`;
 
 /* Wires the block above; the chosen sticker goes into its hidden #fm-img field. */
-export function wireImagePicker(box, getName, L) {
+export function wireImagePicker(box, getName, L, current = '') {
   const $ = (s) => box.querySelector(s), grid = $('.fi-grid'), note = $('.fi-note'), field = $('#fm-img'), gen = $('[data-img="gen"]'),
     drop = $('.fi-box'), file = $('input[type=file]'), pic = $('.fi-pic'), empty = $('.fi-empty'), busyEl = $('.fi-busy');
   let opts = [], sel = -1, busy = false, tick = 0;
@@ -82,9 +79,10 @@ export function wireImagePicker(box, getName, L) {
   const draw = () => {
     grid.innerHTML = opts.length > 1 ? opts.map((o, i) => `<button type="button" class="fi-opt${i === sel ? ' on' : ''}" data-i="${i}" style="animation-delay:${i * 90}ms" aria-pressed="${i === sel}" aria-label="${L('Picture', 'Gambar')} ${i + 1}"><img src="${o}" alt=""></button>`).join('') : '';
     field.value = sel >= 0 ? opts[sel] : '';
-    pic.hidden = sel < 0 || busy; if (sel >= 0) { pic.src = opts[sel]; pic.style.animation = 'none'; void pic.offsetWidth; pic.style.animation = ''; }
-    empty.hidden = sel >= 0 || busy; busyEl.hidden = !busy;
-    drop.classList.toggle('has', sel >= 0 && !busy); drop.classList.toggle('busy', busy);
+    const src = sel >= 0 ? opts[sel] : current; // nothing picked: the item's current picture, if it has one
+    pic.hidden = !src || busy; if (src) { pic.src = src; pic.style.animation = 'none'; void pic.offsetWidth; pic.style.animation = ''; }
+    empty.hidden = !!src || busy; busyEl.hidden = !busy;
+    drop.classList.toggle('has', !!src && !busy); drop.classList.toggle('busy', busy);
     gen.innerHTML = SPARK + (opts.length ? L('Try again', 'Cuba lagi') : L('Generate with AI', 'Jana dengan AI'));
   };
   const show = (list) => { opts = list; sel = list.length ? 0 : -1; draw(); };
@@ -112,7 +110,7 @@ export function wireImagePicker(box, getName, L) {
       : r.error === 'unavailable' ? L('Picture maker is not available here. You can upload one.', 'Penjana gambar tiada di sini. Anda boleh muat naik.')
       : L('Could not make pictures now (the free daily limit may be used up). Try later or upload one.', 'Tidak dapat jana gambar sekarang (had percuma harian mungkin habis). Cuba lagi nanti atau muat naik.'));
     else if (!good.length) say(L('The pictures could not be used. Try again.', 'Gambar tidak dapat digunakan. Cuba lagi.'));
-    else { show(good.map((m) => m.png)); say(good.length > 1 ? L('Tap the one you like. Tap it again to use the default fruit.', 'Tekan yang anda suka. Tekan lagi untuk guna buah asal.') : ''); }
+    else { show(good.map((m) => m.png)); say(good.length > 1 ? L('Tap the one you like. Tap it again to undo.', 'Tekan yang anda suka. Tekan lagi untuk batal.') : ''); }
   });
   const useFile = (f) => {
     if (!f || !/^image\//.test(f.type)) return;

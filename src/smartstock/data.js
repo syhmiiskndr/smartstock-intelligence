@@ -129,7 +129,7 @@ export async function loadAll() {
     const reorder = num(p.min_stock_threshold) || 1;
     const name = p.product_name;
     return {
-      id: String(p.product_id), dbId: p.product_id,
+      id: String(p.product_id), dbId: p.product_id, img: p.image_url || '', imgUrl: pictureUrl(p.image_url),
       name, en: FRUIT_EN[name.toLowerCase()] || name,
       unit: UNIT[p.unit_of_measure] || 'kg',
       shelf: p.shelf_life_days || null,
@@ -293,10 +293,24 @@ export const cancelTask = (id) => rpc('cancel_task', { p_task: Number(id) });
 export const auditFeed = (limit, before) => rpc('audit_feed', { p_limit: limit || 60, p_before: before || null });
 export const ackAlerts = (ids) => ids.length ? rpc('acknowledge_alerts', { p_ids: ids }) : Promise.resolve(0);
 
+/* ---- item pictures: the sticker is a small png in the public item-images bucket, inside a folder named after the company; the product keeps only the path ---- */
+export const pictureUrl = (path) => !path ? '' : path[0] === '/' ? path : supabase.storage.from('item-images').getPublicUrl(path).data.publicUrl;
+async function uploadSticker(dataUrl) {
+  const path = `${CID}/${crypto.randomUUID()}.png`;
+  const { error } = await supabase.storage.from('item-images').upload(path, await (await fetch(dataUrl)).blob(), { contentType: 'image/png', cacheControl: '31536000' });
+  if (error) throw new Error('The picture could not be saved: ' + error.message);
+  return path;
+}
+const dropPicture = (path) => path && path[0] !== '/' ? supabase.storage.from('item-images').remove([path]).catch(() => {}) : null; // best effort: a left-over file is harmless
+
 /* ---- edit items and suppliers (owner/admin; RLS enforces it) ---- */
-export const updateProduct = (dbId, v) => supabase.from('products').update({
-  product_name: v.name, unit_of_measure: v.unit, min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null,
-  selling_price: Number(v.price) || null, capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null }).eq('product_id', dbId).then(must);
+export async function updateProduct(dbId, v, oldPath) {
+  const image = v.img ? await uploadSticker(v.img) : null; // no new picture chosen = keep the current one
+  must(await supabase.from('products').update({
+    product_name: v.name, unit_of_measure: v.unit, min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null,
+    selling_price: Number(v.price) || null, capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null, ...(image ? { image_url: image } : {}) }).eq('product_id', dbId));
+  if (image) await dropPicture(oldPath);
+}
 export const updateVendor = (id, v) => supabase.from('vendors').update({
   vendor_name: v.name, contact_person_name: v.contact || null, phone_number: v.phone || null, lead_time_days: Number(v.lead) || 2 }).eq('vendor_id', id).then(must);
 /* ---- onboarding: register, create a company or join with an invite code ---- */
@@ -321,10 +335,11 @@ export const addVendor = (v) => supabase.from('vendors').insert({
 export const removeVendor = (id) => supabase.from('vendors').update({ deleted_at: new Date().toISOString() }).eq('vendor_id', id).then(must);
 
 export async function addProduct(v) {
+  const image = v.img ? await uploadSticker(v.img) : null;
   const row = must(await supabase.from('products').insert({
     company_id: CID, sku: 'P' + Date.now().toString(36).toUpperCase(), product_name: v.name, unit_of_measure: v.unit || 'kg',
     min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null, selling_price: Number(v.price) || null,
-    capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null }).select('product_id').single());
+    capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null, image_url: image }).select('product_id').single());
   if (Number(v.stock) > 0) await rpc('receive_stock', { p_product: row.product_id, p_vendor: v.vendor ? Number(v.vendor) : null,
     p_qty: Number(v.stock), p_unit_cost: Number(v.cost) || null, p_expiry: null, p_notes: 'opening stock' });
   return row.product_id;
