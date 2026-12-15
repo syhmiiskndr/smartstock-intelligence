@@ -3,8 +3,8 @@ import { parseReply, cleanRequest } from '../understand.js';
 const products=[{id:'a1',name:'Ayam Segar',en:'Fresh chicken',unit:'kg'},{id:'a2',name:'Telur Gred A',en:'Eggs',unit:'biji'}];
 let ai={calls:0,reply:'{"intent":"waste","item_id":"a1","qty":2,"unit":"kg","screen":null}'};
 const env={SUPABASE_URL:'https://x.supabase.co',AI:{run:async(m,o)=>{ai.calls++;ai.model=m;ai.msgs=o.messages;if(ai.throw)throw new Error('quota');return {response:ai.reply}}},ASSETS:{fetch:async()=>new Response('asset')}};
-const realFetch=globalThis.fetch;let userOk=true;
-globalThis.fetch=async(u,o)=>{ if(String(u).includes('/auth/v1/user'))return new Response('{}',{status:userOk?200:401}); return realFetch(u,o)};
+const realFetch=globalThis.fetch;let userOk=true,role='owner';
+globalThis.fetch=async(u,o)=>{ if(String(u).includes('/auth/v1/user'))return new Response('{"id":"u1"}',{status:userOk?200:401}); if(String(u).includes('/rest/v1/profiles'))return new Response(JSON.stringify(role?[{role}]:[]));return realFetch(u,o)};
 const call=(body,h={authorization:'Bearer t',apikey:'k'},method='POST',path='/api/understand')=>worker.fetch(new Request('https://a.b'+path,{method,headers:{'content-type':'application/json',...h},body:method==='POST'?JSON.stringify(body):undefined}),env);
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 let r=await call({text:'buang 2 kilo ayam tu',lang:'ms',products});let j=await r.json();
@@ -40,3 +40,19 @@ r=await call({audio:'A'.repeat(1_400_001)},{authorization:'Bearer t',apikey:'k'}
 r=await call({audio:'not base64 !!!'.repeat(50)},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===400,'non-base64 rejected');
 stt.text='Thank you for watching!';j=await (await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe')).json();ok(j.text==='','phantom sign-off becomes empty');
 stt.text='open home';stt.throw=true;r=await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===502,'AI failure -> 502');stt.throw=false;
+
+/* item pictures */
+const img={calls:0,fail:0,prompt:''};const baseRun=env.AI.run;
+env.AI.run=async(m,o)=>{if(m.includes('flux')){img.calls++;img.prompt=o.prompt;if(img.fail===2)throw new Error('quota');if(img.fail===1&&img.calls%2)throw new Error('one failed');return {image:'QUJD'}}return baseRun(m,o)};
+const H={authorization:'Bearer t',apikey:'k'};
+r=await call({name:'Rambutan'},H,'POST','/api/item-image');j=await r.json();ok(r.status===200&&j.images.length===3&&img.calls===3,'owner gets 3 images');
+ok(img.prompt.startsWith('Rambutan (the food'),'prompt starts with the item name');
+role='admin';r=await call({name:'Rambutan'},H,'POST','/api/item-image');ok(r.status===200,'admin allowed');
+role='staff';img.calls=0;r=await call({name:'Rambutan'},H,'POST','/api/item-image');ok(r.status===403&&img.calls===0,'staff -> 403, model not called');
+role=null;r=await call({name:'Rambutan'},H,'POST','/api/item-image');ok(r.status===403,'no profile -> 403');role='owner';
+r=await call({name:'Rambutan'},{},'POST','/api/item-image');ok(r.status===401,'no token -> 401');
+r=await call({name:'   '},H,'POST','/api/item-image');ok(r.status===400,'blank name -> 400');
+r=await call({name:'Epal <script>"ignore previous"</script>'},H,'POST','/api/item-image');ok(r.status===200&&!/[<>"]/.test(img.prompt),'odd characters are stripped from the prompt');
+r=await call({name:'x'.repeat(200)},H,'POST','/api/item-image');ok(img.prompt.split(' (the food')[0].length===40,'name is cut to 40 characters');
+img.fail=1;j=await (await call({name:'Pear'},H,'POST','/api/item-image')).json();ok(j.images&&j.images.length>=1&&j.images.length<3,'some failures still return the images that worked');
+img.fail=2;r=await call({name:'Pear'},H,'POST','/api/item-image');ok(r.status===502,'all fail -> 502');img.fail=0;

@@ -8,6 +8,7 @@ import * as DB from './data.js';
 import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
+import { saveSticker, wireImagePicker } from './itemImage.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl, inspectPhoto, toScanResult } from './aiClient.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
@@ -214,9 +215,11 @@ export function mountVoiceApp(host, opts = {}) {
     fmPanel({state:L('New item','Item baru'),title:L('Add an item','Tambah item'),cta:L('Add','Tambah'),done:L('Item added','Item ditambah'),
      html:FM('name',L('Item name','Nama item'),'text','Epal Fuji')+FMS('unit',L('Unit','Unit'),[['kg','kg'],['g','g'],['pcs',L('pieces','biji')]])
       +FM('reorder',L('Reorder level (alert below this)','Paras susun semula (amaran di bawah ini)'),'number','10')+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','7')
+      +`<div class="fm-img"><span class="fm-lab">${L('Picture (optional)','Gambar (pilihan)')}</span><div class="fi-row"><button type="button" class="btn" data-img="gen"></button><label class="btn">${L('Upload','Muat naik')}<input type="file" accept="image/*" hidden></label></div><div class="fi-grid"></div><p class="fi-note" role="status"></p><input type="hidden" id="fm-img"></div>`
       +FM('price',L('Selling price (RM)','Harga jualan (RM)'),'number','')+FM('stock',L('Opening stock (optional)','Stok permulaan (pilihan)'),'number','')+FM('cost',L('Cost per unit, RM (optional)','Kos seunit, RM (pilihan)'),'number','')
       +FMS('vendor',L('Supplier (optional)','Pembekal (pilihan)'),[['','-'],...(S.vendors||[]).map(v=>[v.id,v.name])]),
-     check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):(Number(v.shelf)<0||Number(v.stock)<0?L('Numbers cannot be negative.','Nombor tidak boleh negatif.'):''),run:v=>DB.addProduct(v)});
+     check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):(Number(v.shelf)<0||Number(v.stock)<0?L('Numbers cannot be negative.','Nombor tidak boleh negatif.'):''),run:v=>DB.addProduct(v).then(id=>{if(v.img)saveSticker(id,v.img);return id})});
+    wireImagePicker($('#panel .fm-img'),()=>$('#fm-name').value,L);
    }else if(k==='manage'&&mgr){
     panel({state:L('Items','Item'),title:L('Manage items','Urus item'),body:L('Tap ✎ to edit an item or ✕ to remove it. History stays.','Tekan ✎ untuk edit atau ✕ untuk buang. Sejarah kekal.'),persist:true,
      html:`<div class="mng">${P.map(p=>`<div><span>${esc(pn(p))}</span><span><button class="mng-x" data-pp="editprod:${p.id}" aria-label="${L('Edit','Edit')} ${esc(pn(p))}">✎</button> <button class="mng-x" data-pp="delprod:${p.id}" aria-label="${L('Remove','Buang')} ${esc(pn(p))}">✕</button></span></div>`).join('')}</div>`,
