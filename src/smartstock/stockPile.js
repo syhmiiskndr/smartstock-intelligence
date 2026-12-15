@@ -2,6 +2,7 @@
    The stickers are drawn here (no image files, so it works offline). Later, a product with its own AI image can swap the
    <use> for an <img>; the drop and settle logic stays the same. Colours are CSS variables so the white sticker outline is
    the same shape drawn once more in white with a stroke (class "ol"). */
+import { getSticker } from './itemImage.js';
 
 const F = (id, body) => `<g id="f-${id}">${body}</g>`;
 const P = (d, v, c, extra = '') => `<path d="${d}" style="fill:var(${v},${c})" ${extra}/>`;
@@ -52,8 +53,8 @@ export function buildPiles(root, { animate = false, seed = 1, elapsed = 0 } = {}
       if (pts.length && best.y - r < top) break;
       pts.push(best);
     }
-    const kind = el.dataset.kind || 'generic';
-    el.innerHTML = pts.map(o => { o.rot = Math.round(rand() * 50 - 25); return `<svg class="st" viewBox="-3 -3 46 46" style="width:${s}px;height:${s}px;left:${(o.x - s / 2).toFixed(1)}px;top:${(o.y - s / 2).toFixed(1)}px;transform:rotate(${o.rot}deg)"><use href="#f-${kind}" class="ol"/><use href="#f-${kind}"/></svg>`; }).join('');
+    const kind = el.dataset.kind || 'generic', pic = getSticker(el.dataset.id); // an item with its own picture uses it instead of the drawn fruit
+    el.innerHTML = pts.map(o => { o.rot = Math.round(rand() * 50 - 25); if (pic) return `<img class="st" alt="" src="${pic}" style="width:${s}px;height:${s}px;left:${(o.x - s / 2).toFixed(1)}px;top:${(o.y - s / 2).toFixed(1)}px;transform:rotate(${o.rot}deg)">`; return `<svg class="st" viewBox="-3 -3 46 46" style="width:${s}px;height:${s}px;left:${(o.x - s / 2).toFixed(1)}px;top:${(o.y - s / 2).toFixed(1)}px;transform:rotate(${o.rot}deg)"><use href="#f-${kind}" class="ol"/><use href="#f-${kind}"/></svg>`; }).join('');
     if (!animate || calm) return;
     [...el.children].forEach((n, i) => {
       const o = pts[i], rot = o.rot, from = -(o.y + s * 1.6), hop = -s * .28;

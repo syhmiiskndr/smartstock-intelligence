@@ -1,11 +1,13 @@
 /* Cloudflare Worker: serves the app's files (via the ASSETS binding, handled by Cloudflare) and one API route.
  *
  *   POST /api/understand   { text, lang, products:[{id,name,en,unit}] }  ->  { intent } | { intent: null }
+ *   POST /api/item-image   { name }  ->  { images: [base64 jpeg, ...] }   (owner or admin only)
  *
  * Only signed-in users of this Supabase project can call it (their own access token is checked with Supabase),
  * so strangers cannot use up the free AI allowance. */
 import { cleanRequest, buildMessages, parseReply, replyText } from './understand.js';
 import { cleanAudioRequest, cleanTranscript } from './transcribe.js';
+import { IMAGE_MODEL, IMAGE_COUNT, cleanImageRequest, imagePrompt } from './itemImage.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
@@ -20,16 +22,36 @@ async function signedIn(request, env) {
   } catch { return false; }
 }
 
+/* the item-picture route costs more of the free allowance than the others, so only owners and admins may use it */
+async function isManager(request, env) {
+  const h = { authorization: request.headers.get('authorization') || '', apikey: request.headers.get('apikey') || '' };
+  try {
+    const u = await (await fetch(`${env.SUPABASE_URL}/auth/v1/user`, { headers: h })).json();
+    if (!u || !u.id) return false;
+    const rows = await (await fetch(`${env.SUPABASE_URL}/rest/v1/profiles?select=role&user_id=eq.${encodeURIComponent(u.id)}`, { headers: h })).json();
+    return Array.isArray(rows) && (rows[0]?.role === 'owner' || rows[0]?.role === 'admin');
+  } catch { return false; }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
-    if (url.pathname !== '/api/understand' && url.pathname !== '/api/transcribe') return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
+    if (!['/api/understand', '/api/transcribe', '/api/item-image'].includes(url.pathname)) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     if (!(await signedIn(request, env))) return json({ error: 'auth' }, 401);
     if (!env.AI) return json({ error: 'ai_not_configured' }, 503);
 
     let body;
     try { body = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
+
+    if (url.pathname === '/api/item-image') {
+      if (!(await isManager(request, env))) return json({ error: 'forbidden' }, 403);
+      const q = cleanImageRequest(body);
+      if (!q) return json({ error: 'bad_request' }, 400);
+      const done = await Promise.allSettled(Array.from({ length: IMAGE_COUNT }, () => env.AI.run(IMAGE_MODEL, { prompt: imagePrompt(q.name), steps: 4 })));
+      const images = done.map((d) => d.status === 'fulfilled' && d.value && d.value.image).filter((x) => typeof x === 'string' && x);
+      return images.length ? json({ images }) : json({ error: 'ai_failed' }, 502); // out of free allowance or model down: the form keeps the default fruit
+    }
 
     if (url.pathname === '/api/transcribe') {
       const a = cleanAudioRequest(body);
