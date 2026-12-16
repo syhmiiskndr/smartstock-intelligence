@@ -818,7 +818,7 @@
 
 /* scan result card: verdict, pieces + weight tiles, one big action */
 #ss-root .result.sc-v{padding-top:42px}
-#ss-root .sc-chip{position:absolute;top:12px;right:16px;font-size:12px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--surface-2);color:var(--ink-2)}
+#ss-root .sc-chip{position:absolute;top:12px;left:16px;font-size:12px;font-weight:600;padding:4px 11px;border-radius:999px;background:var(--surface-2);color:var(--ink-2)}
 #ss-root .sc-tiles{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;margin-top:14px}
 #ss-root .sc-tile{display:flex;flex-direction:column;gap:6px;min-width:0;padding:12px 14px;border-radius:22px;background:var(--glass);border:1px solid var(--glass-edge)}
 #ss-root .sc-k,#ss-root .sc-sub{font-size:13px;color:var(--ink-2)}
