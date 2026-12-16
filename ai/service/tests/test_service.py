@@ -40,15 +40,18 @@ with TestClient(service.app) as c:
     for key in ("fruit", "freshness", "stage", "confidence", "needs_confirmation", "bbox", "inspection_row"):
         assert key in it, key
     assert it["freshness"] in ("fresh", "rotten") and it["stage"] in ("fresh", "semi", "rotten")
-    assert set(it["inspection_row"]) == {"predicted_label", "freshness_label", "confidence_score",
-                                         "model_version", "confirmation_status"}
+    if it.get("detected", True):           # a real fruit box: the row for the inspections table is filled in
+        assert set(it["inspection_row"]) == {"predicted_label", "freshness_label", "confidence_score",
+                                             "model_version", "confirmation_status"}
+    else:                                   # nothing detected (a plain colour square): only a guess, never saved
+        assert it["inspection_row"] is None and body["needs_backup"] is True
     print("plain orange picture ->", it["stage"], it["fruit"], f"{it['confidence']:.0%}",
           "| asks worker:", it["needs_confirmation"], "| took", body["elapsed_ms"], "ms")
 
     r = c.post("/inspect", files={"file": ("p.jpg", jpeg(), "image/jpeg")}, data={"expected_fruit": "banana"})
     it2 = r.json()["items"][0]
     if it2["fruit"] != "banana":
-        assert it2["needs_confirmation"] and "you said banana" in it2["reason"] and it2["inspection_row"]["confirmation_status"] == "needs_review"
+        assert it2["needs_confirmation"] and "you said banana" in it2["reason"]
     print("expected_fruit check ok")
     assert post(c, jpeg(), "text/plain").status_code == 415;                       print("wrong type -> 415 ok")
     assert post(c, b"this is not an image").status_code == 400;                   print("fake image -> 400 ok")

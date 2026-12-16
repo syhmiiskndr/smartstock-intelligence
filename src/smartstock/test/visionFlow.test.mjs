@@ -1,0 +1,52 @@
+// Fallback chain + recipe target check, with fakes for the AI service and the Worker. Run: node src/smartstock/test/visionFlow.test.mjs
+import { smartScan, targetCheck, targetMessage, fromBackup, askBackup } from '../visionFlow.js';
+import { toScanResult } from '../aiClient.js';
+const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
+const L=(en)=>en;
+const svc=(items,weight=null)=>({items,weight,elapsed_ms:5});
+const item=(o)=>({fruit:'banana',freshness:'fresh',stage:'fresh',confidence:0.95,needs_confirmation:false,reason:null,bbox:{x1:0},inspection_row:{a:1},...o});
+const claude={found:true,fruit:'banana',stage:'rotten',confidence:0.9,count:4,grams_each:120,reason:'Black skin.'};
+let backupCalls=0;
+const deps=(own,b=claude,conf=true)=>({aiConfigured:()=>conf,inspectPhoto:async()=>{if(own instanceof Error)throw own;return own},askBackup:async()=>{backupCalls++;return b}});
+
+let r=await smartScan('f',{deps:deps(svc([item()],{count:3,grams:360}))});
+ok(r.source==='model'&&!r.needs&&r.weight.grams===360&&backupCalls===0,'1. confident model answer: used as is, Claude not called');
+
+r=await smartScan('f',{expectedFruit:'banana',deps:deps(svc([item({needs_confirmation:true,reason:'low confidence'})]))});
+ok(r.source==='claude'&&r.stage==='rotten'&&r.weight.grams===480&&r.model.stage==='fresh','2. "check needed" -> Claude answers, model guess kept for comparison');
+
+r=await smartScan('f',{deps:deps(svc([item({bbox:null})]))});
+ok(r.source==='claude'&&r.fruit==='banana','2. no fruit detected -> Claude');
+
+const down=Object.assign(new Error('network'),{kind:'network'});
+r=await smartScan('f',{deps:deps(down)});
+ok(r.source==='claude','2. our service down -> Claude');
+
+r=await smartScan('f',{deps:deps(down,null)});
+ok(r.source==='manual'&&r.manual&&r.why==='network','3. service down and Claude down -> manual entry');
+
+r=await smartScan('f',{deps:deps(null,null,false)});
+ok(r.source==='manual'&&r.why==='not_configured','3. no service address and no Claude -> manual entry');
+
+r=await smartScan('f',{deps:deps(svc([item({needs_confirmation:true,reason:'semi'})]),null)});
+ok(r.source==='model'&&r.needs,'Claude down but model has a guess -> keep guess, still check needed');
+
+r=await smartScan('f',{deps:deps(svc([item({bbox:null})]),{found:false,stage:null,count:0,confidence:0.9})});
+ok(r.source==='claude'&&r.none,'Claude looked and saw no fruit -> "no fruit" (retake)');
+
+const fb=fromBackup({...claude,fruit:'apple',confidence:0.95,stage:'fresh'},'banana');
+ok(fb.needs&&fb.reason.includes('you said banana'),'Claude sees a different fruit than the worker said -> check needed');
+ok(fromBackup({...claude,confidence:0.5}).needs,'unsure Claude answer -> check needed');
+ok(toScanResult(svc([])).needsBackup===true,'empty service answer flags backup');
+
+ok((await askBackup('f',{deps:{accessToken:async()=>''}}))===null,'not signed in -> no Claude call');
+
+// recipe target: 500 g of banana, about 120 g each
+const t=(g)=>targetCheck(g,500,120);
+ok(t(500).status==='ok'&&t(455).status==='ok'&&t(545).status==='ok','450-550 g is OK');
+ok(t(430).status==='add'&&t(430).diffGrams===70&&t(430).pieces===1,'430 g (86%) -> add ~70 g, about 1 banana');
+ok(t(300).status==='add_far'&&t(300).pieces===2,'300 g (60%) -> well short, ~2 bananas');
+ok(t(580).status==='remove'&&t(700).status==='remove_far','580 g -> a little over, 700 g -> well over');
+ok(targetCheck(100,0)===null,'no target -> null');
+ok(targetMessage(t(430),'banana',L)==='Add about 70 g more (about 1 banana).','message: add');
+ok(targetMessage(t(700),'banana',L).startsWith('Too much: take out about 200 g'),'message: remove');

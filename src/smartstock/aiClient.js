@@ -51,11 +51,12 @@ export async function testAi(url = aiBase()) {
 
 const MAX_SIDE = 1600; // phone photos are huge; this keeps the upload small and fast
 
-/** Shrinks a camera photo to a JPEG (max 1600 px). Falls back to the original file if the browser cannot. */
-async function shrink(file) {
+/** Shrinks a camera photo to a JPEG (max 1600 px). Falls back to the original file if the browser cannot.
+ * createImageBitmap applies the phone's EXIF rotation, so a portrait photo is sent upright. */
+export async function shrinkPhoto(file, maxSide = MAX_SIDE) {
   try {
-    const bmp = await createImageBitmap(file);
-    const k = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height));
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, maxSide / Math.max(bmp.width, bmp.height));
     const c = document.createElement('canvas');
     c.width = Math.round(bmp.width * k);
     c.height = Math.round(bmp.height * k);
@@ -68,11 +69,12 @@ async function shrink(file) {
 }
 
 /** Sends one photo. Resolves with the service's JSON ({ items:[...], model_version, elapsed_ms }). */
-export async function inspectPhoto(file, { expectedFruit = '', baseUrl = aiBase(), resize = true, timeoutMs = 30000 } = {}) {
+export async function inspectPhoto(file, { expectedFruit = '', unitGrams = 0, baseUrl = aiBase(), resize = true, timeoutMs = 30000 } = {}) {
   const body = new FormData();
-  const photo = resize ? await shrink(file) : file;
+  const photo = resize ? await shrinkPhoto(file) : file;
   body.append('file', photo, 'photo.jpg');
   if (expectedFruit) body.append('expected_fruit', expectedFruit);
+  if (unitGrams > 0) body.append('unit_grams', String(unitGrams));
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), timeoutMs);
   let res;
@@ -101,7 +103,7 @@ export function toScanResult(json) {
   // An item without a box means the detector found no fruit; the classifier then only guessed on the whole photo.
   const items = (json.items || []).filter((x) => x.bbox);
   const it = items[0];
-  if (!it) return { none: true, count: 0, ms: json.elapsed_ms };
+  if (!it) return { none: true, count: 0, ms: json.elapsed_ms, needsBackup: true };
   const flagged = items.find((x) => x.needs_confirmation); // any fruit that needs a worker check flags the whole photo
   return {
     bad: it.freshness === 'rotten',
@@ -113,5 +115,6 @@ export function toScanResult(json) {
     count: items.length,
     ms: json.elapsed_ms,
     row: it.inspection_row || null,
+    weight: json.weight || null, // { count, grams, low_g, high_g, method, note } - a rough estimate, the worker confirms
   };
 }
