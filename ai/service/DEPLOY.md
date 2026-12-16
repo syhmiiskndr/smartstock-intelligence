@@ -37,6 +37,19 @@ cloudflared tunnel --url http://localhost:8000
 
 Copy the `https://....trycloudflare.com` address it prints into the app, then press Test.
 
+## C. Hugging Face Space (free, no card, https address that stays the same)
+
+1. huggingface.co > New Space > SDK **Docker** > **Public** (a private Space cannot be called from the phone).
+2. On your computer, from the repo root: `sh scripts/make-hf-space.sh ../smartstock-ai-space`
+3. Push that folder to the Space (it is a Git repo; `git lfs install` first, the `.onnx` files go through LFS):
+   `cd ../smartstock-ai-space && git init && git lfs install && git add . && git commit -m "SmartStock AI" && git remote add space https://huggingface.co/spaces/<you>/<space> && git push -f space HEAD:main`
+4. Space > Settings > Variables: `ALLOWED_ORIGINS=https://smartstock-intelligence.k44.workers.dev`
+   Do **not** set `AI_SERVICE_KEY` yet: the app does not send the key, so every photo would be refused.
+5. When it says Running, the address is `https://<you>-<space>.hf.space`. Paste it in the app (Fresh page > AI service address > Test > Save).
+
+Free Spaces sleep after a while with no visits and take about a minute to wake. Press Test on the demo morning, and again just before the judges arrive.
+The models in a public Space can be downloaded by anyone (they are AGPL anyway).
+
 ## Before the demo
 
 1. Press Test in the app on the demo phone (shows the model version when connected).
