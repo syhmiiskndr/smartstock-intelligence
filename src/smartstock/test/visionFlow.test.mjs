@@ -1,5 +1,5 @@
 // Fallback chain + recipe target check, with fakes for the AI service and the Worker. Run: node src/smartstock/test/visionFlow.test.mjs
-import { smartScan, targetCheck, targetMessage, fromBackup, askBackup } from '../visionFlow.js';
+import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight } from '../visionFlow.js';
 import { toScanResult } from '../aiClient.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const L=(en)=>en;
@@ -50,3 +50,11 @@ ok(t(580).status==='remove'&&t(700).status==='remove_far','580 g -> a little ove
 ok(targetCheck(100,0)===null,'no target -> null');
 ok(targetMessage(t(430),'banana',L)==='Add about 70 g more (about 1 banana).','message: add');
 ok(targetMessage(t(700),'banana',L).startsWith('Too much: take out about 200 g'),'message: remove');
+
+// worker corrects the piece count: 3 bananas seen, 7 really there
+const w3 = { count: 3, grams: 360, low_g: 270, high_g: 480 };
+const w7 = scaleWeight(w3, 7);
+ok(w7.count === 7 && w7.grams === 840 && w7.low_g === 630 && w7.high_g === 1120, 'count 3 -> 7 scales weight and range');
+let w = w3; for (let i = 0; i < 40; i++) w = scaleWeight(w, w.count + 1); for (let i = 0; i < 40; i++) w = scaleWeight(w, w.count - 1);
+ok(w.count === 3 && w.grams === 360 && w.low_g === 270, '40 x + then 40 x - comes back to the start (no rounding drift)');
+ok(scaleWeight(w3, 0).count === 1 && scaleWeight(w3, -2).grams === 120, 'never below one piece');

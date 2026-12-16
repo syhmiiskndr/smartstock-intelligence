@@ -10,7 +10,7 @@ import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
 import { wireImagePicker, imagePickerHtml } from './itemImage.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
-import { smartScan, targetCheck, targetMessage } from './visionFlow.js';
+import { smartScan, targetCheck, targetMessage, scaleWeight } from './visionFlow.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
@@ -921,6 +921,12 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-tile]'))return startDraft(b.dataset.tile,null,null,null,'');
    if(b=t.closest('#stage [data-stockin]')){const r=S.fresh.res;if(!r||!r.weight)return;const it=findItem(norm(r.fruit||''));
     return startDraft('receive',it,Math.round(r.weight.grams)/1000,'kg',L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`))}
+   if(b=t.closest('#stage [data-waste]')){const r=S.fresh.res;if(!r||!r.weight)return;const it=findItem(norm(r.fruit||''));
+    return startDraft('waste',it,Math.round(r.weight.grams)/1000,'kg',L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`))}
+   if(b=t.closest('#stage [data-pieces]')){const F=S.fresh,r=F.res,w=r&&r.weight;if(!w)return;
+    r.weight=scaleWeight(w,w.count+Number(b.dataset.pieces));
+    if(F.target)r.target=targetCheck(r.weight.grams,F.target.kg*1000,r.weight.each.g);
+    return refresh()}
    if(b=t.closest('#stage [data-target-off]')){S.fresh.target=null;S.fresh.expect='';return refresh()}
    if(b=t.closest('#stage [data-scan]'))return scan();
    if(b=t.closest('#stage [data-upload]')){stopCam();return photoInput.click()}
