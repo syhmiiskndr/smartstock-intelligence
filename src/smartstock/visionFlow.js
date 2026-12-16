@@ -71,6 +71,13 @@ export async function smartScan(file, { expectedFruit = '', unitGrams = 0, lang 
   return { source: 'manual', manual: true, why: own ? 'no_fruit' : ownError || 'failed' };
 }
 
+/** The worker corrected the piece count: scale the weight and its range from the per-piece values of the first estimate. */
+export function scaleWeight(w, n) {
+  const e = w.each || { g: w.grams / w.count, lo: w.low_g / w.count, hi: w.high_g / w.count }; // kept so repeated +/- never drifts
+  const c = Math.max(1, Math.round(n));
+  return { ...w, each: e, count: c, grams: Math.round(e.g * c), low_g: Math.round(e.lo * c), high_g: Math.round(e.hi * c) };
+}
+
 /* ---------- recipe target ----------
  * Agreed band (relative to the recipe amount):
  *   below 90%  -> add more      (80-90% = a little short, below 80% = well short)
