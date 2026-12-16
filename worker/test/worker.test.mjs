@@ -30,7 +30,7 @@ ok(parseReply({intent:'usage',item_id:'a2',qty:'3'},products).qty===3,'object re
 // ---- /api/transcribe ----
 const b64=Buffer.from('x'.repeat(900)).toString('base64');
 let stt={calls:0,text:'open stock',throw:false};
-env.AI.run=async(m,o)=>{stt.calls++;stt.model=m;stt.input=o;if(stt.throw)throw new Error('quota');if(o.audio)return {text:stt.text};return {response:ai.reply}};
+env.AI.run=async(m,o)=>{stt.calls++;stt.model=m;stt.input=o;if(stt.throw)throw new Error(stt.throw===true?'quota':stt.throw);if(o.audio)return {text:stt.text};return {response:ai.reply}};
 r=await call({audio:b64,lang:'ms',hint:'open stock'},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');j=await r.json();
 ok(r.status===200&&j.text==='open stock','transcribe returns text');
 ok(stt.model==='@cf/openai/whisper-large-v3-turbo'&&stt.input.language==='ms'&&stt.input.initial_prompt==='open stock'&&stt.input.audio===b64,'whisper gets audio, language and hint');
@@ -39,7 +39,7 @@ r=await call({audio:'short'},{authorization:'Bearer t',apikey:'k'},'POST','/api/
 r=await call({audio:'A'.repeat(1_400_001)},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===400,'oversized audio rejected');
 r=await call({audio:'not base64 !!!'.repeat(50)},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===400,'non-base64 rejected');
 stt.text='Thank you for watching!';j=await (await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe')).json();ok(j.text==='','phantom sign-off becomes empty');
-stt.text='open home';stt.throw=true;r=await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===502,'AI failure -> 502');stt.throw=false;
+stt.text='open home';stt.throw=true;r=await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===502,'AI failure -> 502');stt.throw='4006: you have used up your daily free allocation of 10,000 neurons';r=await call({audio:b64},{authorization:'Bearer t',apikey:'k'},'POST','/api/transcribe');ok(r.status===429,'voice: daily allowance used up -> 429');stt.throw=false;
 
 /* item pictures */
 const img={calls:0,fail:0,prompt:''};const baseRun=env.AI.run;

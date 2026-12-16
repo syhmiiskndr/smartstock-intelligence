@@ -506,6 +506,7 @@ export function mountVoiceApp(host, opts = {}) {
    const hint=['open home','open stock','open freshness','how much is left',...P.slice(0,20).map(p=>p.name)].join(', ').slice(0,300);
    const res=await transcribe(out.blob,S.lang,hint);dbg('stt: '+(res.error||('"'+res.text+'"')));
    setOrb('idle');startHints();
+   if(res.error==='limit')return panel({state:L('Voice','Suara'),tone:'bad',title:L('The free daily voice allowance is used up. It resets at 8am. Type your command instead.','Had percuma suara harian dah habis. Ia set semula pukul 8 pagi. Taip arahan anda.'),ttl:7000});
    if(res.error==='unavailable')return panel({state:L('Voice','Suara'),tone:'bad',title:L('Voice is not available right now. Type your command instead.','Suara tidak tersedia sekarang. Taip arahan anda.'),ttl:6000});
    if(res.error)return panel({state:L('Voice','Suara'),tone:'bad',title:L('Could not understand the recording. Try again.','Tak dapat memahami rakaman. Cuba lagi.'),ttl:5000});
    if(!res.text)return heardNothing();

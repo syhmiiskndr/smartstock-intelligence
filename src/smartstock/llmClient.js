@@ -25,7 +25,7 @@ export async function understand(text, products, lang) {
   } catch { return null; } finally { clearTimeout(timer); }
 }
 
-/** Sends a short recording to /api/transcribe. Returns { text } (maybe empty) or { error } ('unavailable' | 'failed'). */
+/** Sends a short recording to /api/transcribe. Returns { text } (maybe empty) or { error } ('unavailable' | 'limit' | 'failed'). */
 export async function transcribe(blob, lang, hint) {
   const token = await accessToken();
   if (!token) return { error: 'unavailable' };
@@ -39,6 +39,7 @@ export async function transcribe(blob, lang, hint) {
       body: JSON.stringify({ audio, lang, hint }),
     });
     if (r.status === 404 || r.status === 503 || r.status === 401) return { error: 'unavailable' };
+    if (r.status === 429) return { error: 'limit' }; // the free daily AI allowance is used up
     if (!r.ok) return { error: 'failed' };
     const j = await r.json();
     return { text: String((j && j.text) || '') };
