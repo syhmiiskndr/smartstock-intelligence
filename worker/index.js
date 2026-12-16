@@ -50,6 +50,7 @@ export default {
       if (!q) return json({ error: 'bad_request' }, 400);
       const done = await Promise.allSettled(Array.from({ length: IMAGE_COUNT }, () => env.AI.run(IMAGE_MODEL, { prompt: imagePrompt(q.name), steps: 4 })));
       const images = done.map((d) => d.status === 'fulfilled' && d.value && d.value.image).filter((x) => typeof x === 'string' && x);
+      done.forEach((d) => d.status === 'rejected' && console.error('item-image failed:', String((d.reason && d.reason.message) || d.reason).slice(0, 300)));
       const limit = done.some((d) => d.status === 'rejected' && /4006|daily free allocation/i.test(String((d.reason && d.reason.message) || d.reason)));
       return images.length ? json({ images }) : limit ? json({ error: 'ai_limit' }, 429) : json({ error: 'ai_failed' }, 502); // 429 = free daily allowance used up; 502 = model busy or down
     }
@@ -64,6 +65,7 @@ export default {
         const out = await env.AI.run(env.STT_MODEL || STT_MODEL, input);
         return json({ text: cleanTranscript(out && out.text) });
       } catch (e) {
+        console.error('transcribe failed:', String((e && e.message) || e).slice(0, 300)); // shows in `wrangler tail`
         return json({ error: 'ai_failed' }, 502);
       }
     }
@@ -75,6 +77,7 @@ export default {
       const out = await env.AI.run(env.AI_MODEL || DEFAULT_MODEL, { messages: buildMessages(req), max_tokens: 160, temperature: 0 });
       return json({ intent: parseReply(replyText(out), req.products) });
     } catch (e) {
+      console.error('understand failed:', String((e && e.message) || e).slice(0, 300));
       return json({ error: 'ai_failed' }, 502); // out of free allowance, model down: the app falls back to its normal "not sure" message
     }
   },
