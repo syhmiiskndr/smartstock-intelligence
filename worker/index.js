@@ -13,6 +13,9 @@ const DEFAULT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
 
+/* Cloudflare error 4006: the free daily allowance (shared by every AI model we use) is used up; it resets at 00:00 UTC */
+const usedUp = (e) => /4006|daily free allocation/i.test(String((e && e.message) || e));
+
 async function signedIn(request, env) {
   const auth = request.headers.get('authorization') || '', apikey = request.headers.get('apikey') || '';
   if (!/^Bearer\s+\S+/.test(auth) || !apikey || !env.SUPABASE_URL) return false;
@@ -51,7 +54,7 @@ export default {
       const done = await Promise.allSettled(Array.from({ length: IMAGE_COUNT }, () => env.AI.run(IMAGE_MODEL, { prompt: imagePrompt(q.name), steps: 4 })));
       const images = done.map((d) => d.status === 'fulfilled' && d.value && d.value.image).filter((x) => typeof x === 'string' && x);
       done.forEach((d) => d.status === 'rejected' && console.error('item-image failed:', String((d.reason && d.reason.message) || d.reason).slice(0, 300)));
-      const limit = done.some((d) => d.status === 'rejected' && /4006|daily free allocation/i.test(String((d.reason && d.reason.message) || d.reason)));
+      const limit = done.some((d) => d.status === 'rejected' && usedUp(d.reason));
       return images.length ? json({ images }) : limit ? json({ error: 'ai_limit' }, 429) : json({ error: 'ai_failed' }, 502); // 429 = free daily allowance used up; 502 = model busy or down
     }
 
@@ -66,7 +69,7 @@ export default {
         return json({ text: cleanTranscript(out && out.text) });
       } catch (e) {
         console.error('transcribe failed:', String((e && e.message) || e).slice(0, 300)); // shows in `wrangler tail`
-        return json({ error: 'ai_failed' }, 502);
+        return usedUp(e) ? json({ error: 'ai_limit' }, 429) : json({ error: 'ai_failed' }, 502);
       }
     }
 
