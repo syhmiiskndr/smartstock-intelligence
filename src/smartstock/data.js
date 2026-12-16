@@ -308,7 +308,7 @@ export async function updateProduct(dbId, v, oldPath) {
   const image = v.img ? await uploadSticker(v.img) : null; // no new picture chosen = keep the current one
   must(await supabase.from('products').update({
     product_name: v.name, unit_of_measure: v.unit, min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null,
-    selling_price: Number(v.price) || null, capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null, ...(image ? { image_url: image } : {}) }).eq('product_id', dbId));
+    selling_price: Number(v.price) || null, capacity: capOf(v), ...(image ? { image_url: image } : {}) }).eq('product_id', dbId));
   if (image) await dropPicture(oldPath);
 }
 export const updateVendor = (id, v) => supabase.from('vendors').update({
@@ -334,12 +334,15 @@ export const addVendor = (v) => supabase.from('vendors').insert({
   lead_time_days: Number(v.lead) || 2 }).then(must);
 export const removeVendor = (id) => supabase.from('vendors').update({ deleted_at: new Date().toISOString() }).eq('vendor_id', id).then(must);
 
+/* the container size ("full at"): what the owner typed, else four times the reorder level as before */
+const capOf = (v) => Number(v.cap) > 0 ? Number(v.cap) : Number(v.reorder) ? Number(v.reorder) * 4 : null;
+
 export async function addProduct(v) {
   const image = v.img ? await uploadSticker(v.img) : null;
   const row = must(await supabase.from('products').insert({
     company_id: CID, sku: 'P' + Date.now().toString(36).toUpperCase(), product_name: v.name, unit_of_measure: v.unit || 'kg',
     min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null, selling_price: Number(v.price) || null,
-    capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null, image_url: image }).select('product_id').single());
+    capacity: capOf(v), image_url: image }).select('product_id').single());
   if (Number(v.stock) > 0) await rpc('receive_stock', { p_product: row.product_id, p_vendor: v.vendor ? Number(v.vendor) : null,
     p_qty: Number(v.stock), p_unit_cost: Number(v.cost) || null, p_expiry: null, p_notes: 'opening stock' });
   return row.product_id;

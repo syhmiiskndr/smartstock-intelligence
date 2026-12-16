@@ -214,11 +214,11 @@ export function mountVoiceApp(host, opts = {}) {
    }else if(k==='addprod'&&mgr){
     fmPanel({state:L('New item','Item baru'),title:L('Add an item','Tambah item'),cta:L('Add','Tambah'),done:L('Item added','Item ditambah'),
      html:FM('name',L('Item name','Nama item'),'text','Epal Fuji')+FMS('unit',L('Unit','Unit'),[['kg','kg'],['g','g'],['pcs',L('pieces','biji')]])
-      +FM('reorder',L('Reorder level (alert below this)','Paras susun semula (amaran di bawah ini)'),'number','10')+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','7')
+      +FM('reorder',L('Reorder level (alert below this)','Paras susun semula (amaran di bawah ini)'),'number','10')+FM('cap',L('Container size, full at (optional)','Saiz bekas, penuh pada (pilihan)'),'number','4 x reorder level')+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','7')
       +imagePickerHtml(L)
       +FM('price',L('Selling price (RM)','Harga jualan (RM)'),'number','')+FM('stock',L('Opening stock (optional)','Stok permulaan (pilihan)'),'number','')+FM('cost',L('Cost per unit, RM (optional)','Kos seunit, RM (pilihan)'),'number','')
       +FMS('vendor',L('Supplier (optional)','Pembekal (pilihan)'),[['','-'],...(S.vendors||[]).map(v=>[v.id,v.name])]),
-     check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):(Number(v.shelf)<0||Number(v.stock)<0?L('Numbers cannot be negative.','Nombor tidak boleh negatif.'):''),run:v=>DB.addProduct(v)});
+     check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):Number(v.cap)>0&&Number(v.cap)<Number(v.reorder)?L('The container size must be at least the reorder level.','Saiz bekas mesti sekurang-kurangnya paras susun semula.'):(Number(v.shelf)<0||Number(v.stock)<0?L('Numbers cannot be negative.','Nombor tidak boleh negatif.'):''),run:v=>DB.addProduct(v)});
     wireImagePicker($('#panel .fm-img'),()=>$('#fm-name').value,L);
    }else if(k==='manage'&&mgr){
     panel({state:L('Items','Item'),title:L('Manage items','Urus item'),body:L('Tap ✎ to edit an item or ✕ to remove it. History stays.','Tekan ✎ untuk edit atau ✕ untuk buang. Sejarah kekal.'),persist:true,
@@ -258,8 +258,8 @@ export function mountVoiceApp(host, opts = {}) {
     const p=prod(arg);if(!p)return;
     fmPanel({state:L('Edit item','Edit item'),title:pn(p),cta:L('Save','Simpan'),done:L('Item updated','Item dikemas kini'),
      html:FM('name',L('Item name','Nama item'),'text','',p.name)+FMS('unit',L('Unit','Unit'),[['kg','kg'],['g','g'],['pcs',L('pieces','biji')]],p.unit==='biji'?'pcs':'kg')
-      +FM('reorder',L('Reorder level','Paras susun semula'),'number','',String(p.reorder))+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','',p.shelf?String(p.shelf):'')+imagePickerHtml(L),
-     check:v=>v.name?'':L('Enter the item name.','Masukkan nama item.'),run:v=>DB.updateProduct(p.dbId,v,p.img)});
+      +FM('reorder',L('Reorder level','Paras susun semula'),'number','',String(p.reorder))+FM('cap',L('Container size, full at','Saiz bekas, penuh pada'),'number','',String(Math.round(p.cap*100)/100))+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','',p.shelf?String(p.shelf):'')+imagePickerHtml(L),
+     check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):Number(v.cap)>0&&Number(v.cap)<Number(v.reorder)?L('The container size must be at least the reorder level.','Saiz bekas mesti sekurang-kurangnya paras susun semula.'):'',run:v=>DB.updateProduct(p.dbId,v,p.img)});
     wireImagePicker($('#panel .fm-img'),()=>$('#fm-name').value,L,p.imgUrl);
    }else if(k==='editsup'&&mgr){
     const v0=(S.vendors||[]).find(x=>String(x.id)===arg);if(!v0)return;
