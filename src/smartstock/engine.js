@@ -35,6 +35,7 @@ export function mountVoiceApp(host, opts = {}) {
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const r2=n=>Math.round(n*100)/100;
   const fq=n=>{n=r2(n);return Number.isInteger(n)?String(n):n.toFixed(1)};
+  const fqx=n=>String(r2(n)); // the amount a worker is about to confirm: 0.48 stays 0.48 (fq would show 0.5)
   const rm=n=>'RM '+n.toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
   const rm0=n=>'RM '+Math.round(n).toLocaleString('en-US');
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -734,7 +735,8 @@ export function mountVoiceApp(host, opts = {}) {
   }
   async function undoScan(id,p){
    try{
-    await DB.undoScanWaste(id);rehydrate();S.pulse=p.id;
+    if(!await DB.undoScanWaste(id))throw new Error(L('Nothing to undo: it was already undone.','Tiada untuk dibuat asal: ia sudah dibuat asal.'));
+    rehydrate();S.pulse=p.id;
     panel({state:L('Undone','Dibuat asal'),tone:'ok',title:L(`${pn(p)} stock put back.`,`Stok ${pn(p).toLowerCase()} dipulihkan.`),ttl:6000});
    }catch(e){notify('bad',L('Could not undo','Tidak dapat buat asal'),String(e&&e.message||e))}
   }
@@ -753,8 +755,8 @@ export function mountVoiceApp(host, opts = {}) {
    if(!S.rules.confirm&&(d.type==='usage'||d.type==='receive'))return commit();
    const amt=q*p.cost, sign=d.type==='receive'?'+':d.type==='order'?'':'−';
    const lvl=d.type==='order'?L('Needs admin approval','Perlu kelulusan admin'):d.type==='waste'&&amt>S.rules.limit?L(`Over RM ${S.rules.limit}, needs approval`,`Melebihi RM ${S.rules.limit}, perlu kelulusan`):'';
-   const facts=d.type==='order'?[[L('estimate','anggaran'),rm(amt)],[L('supplier','pembekal'),p.sup]]:[[L('new balance','baki baru'),`${fq(d.type==='receive'?p.qty+q:p.qty-q)} ${U(p.unit)}`],...(canFin()?[[L('cost','kos'),rm(amt)]]:[])];
-   panel({state:lvl||L('Confirm','Sahkan'),tone:lvl?'warn':'',said:d.said,speak:L(`${VERB()[d.type]} ${fq(q)} ${U(p.unit)} ${pn(p).toLowerCase()}${lvl?'. '+lvl:''}. Say confirm, or cancel.`,`${VERB()[d.type]} ${fq(q)} ${U(p.unit)} ${pn(p).toLowerCase()}${lvl?'. '+lvl:''}. Sebut betul, atau batal.`),title:VERB()[d.type]+' '+pn(p).toLowerCase(),big:`${sign}${fq(q)} ${U(p.unit)}`,facts,
+   const facts=d.type==='order'?[[L('estimate','anggaran'),rm(amt)],[L('supplier','pembekal'),p.sup]]:[[L('new balance','baki baru'),`${fqx(d.type==='receive'?p.qty+q:p.qty-q)} ${U(p.unit)}`],...(canFin()?[[L('cost','kos'),rm(amt)]]:[])];
+   panel({state:lvl||L('Confirm','Sahkan'),tone:lvl?'warn':'',said:d.said,speak:L(`${VERB()[d.type]} ${fqx(q)} ${U(p.unit)} ${pn(p).toLowerCase()}${lvl?'. '+lvl:''}. Say confirm, or cancel.`,`${VERB()[d.type]} ${fqx(q)} ${U(p.unit)} ${pn(p).toLowerCase()}${lvl?'. '+lvl:''}. Sebut betul, atau batal.`),title:VERB()[d.type]+' '+pn(p).toLowerCase(),big:`${sign}${fqx(q)} ${U(p.unit)}`,facts,
     actions:[{label:L('Redo','Ulang'),fn:()=>{S.draft=null;hidePanel()}},{label:d.type==='order'&&S.role==='staff'?L('Send to admin','Hantar kepada admin'):L('Confirm','Betul'),kind:'ok',fn:commit}],bigBtn:true,persist:true,html:`<span class="say" style="margin-top:12px">${L('or say','atau sebut')} <q>${L('confirm','betul')}</q></span>`});
   }
   function tick(){} /* tasks close themselves on the server once the stock situation changes (generate_tasks) */
