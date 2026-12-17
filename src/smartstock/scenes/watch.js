@@ -1,20 +1,28 @@
-/* Scene "watch" – Live Watch. One camera card per camera. For now the only source is a webcam and nothing is detected yet:
-   the detector, shelf zone and the two alerts are the next steps. The camera itself is opened by the engine (startWatch). */
+/* Scene "watch" – Live Watch. The laptop with the webcam is the camera; a phone or any other screen can watch it.
+   Nothing is detected yet: the detector, shelf zone and the two alerts are the next steps.
+   The camera and the link between screens are handled by the engine (startWatch, viewWatch). */
 export default function watchScene(api) {
   const { S, L, sh, esc } = api;
 
   function watch() {
-    const W = S.watch, on = !!W.stream;
-    const view = on
+    const W = S.watch, cam = W.role === 'cam', on = cam ? !!W.stream : !!W.link, live = cam ? !!W.stream : !!W.remote;
+    const view = live
       ? '<video id="lw-cam" autoplay playsinline muted></video>'
-      : `<div class="lw-off"><b>${L('Camera is off', 'Kamera ditutup')}</b><span>${L('Plug in the webcam and press Start.', 'Pasang webcam dan tekan Mula.')}</span></div>`;
-    const devs = on && W.devs.length > 1
-      ? `<div class="row cam-links">${W.devs.map((d) => `<button type="button" class="chip ${d.id === W.id ? 'on' : ''}" data-lw-dev="${esc(d.id)}">${esc(d.name)}</button>`).join('')}</div>` : '';
+      : `<div class="lw-off"><b>${cam ? L('Camera is off', 'Kamera ditutup') : on ? L('Waiting for the camera…', 'Menunggu kamera…') : L('Not connected', 'Tidak bersambung')}</b>
+         <span>${cam ? L('Plug in the webcam and press Start.', 'Pasang webcam dan tekan Mula.') : on ? L('Start the camera on the other device.', 'Hidupkan kamera pada peranti lain.') : L('Press Watch to see the camera of another device.', 'Tekan Tonton untuk lihat kamera peranti lain.')}</span></div>`;
+    const roles = `<div class="row cam-links" style="margin-top:0;margin-bottom:12px">
+      <button type="button" class="chip" aria-pressed="${cam}" data-lw-role="cam">${L('This device is the camera', 'Peranti ini ialah kamera')}</button>
+      <button type="button" class="chip" aria-pressed="${!cam}" data-lw-role="view">${L('Watch another camera', 'Tonton kamera lain')}</button></div>`;
+    const devs = cam && on && W.devs.length > 1
+      ? `<div class="row cam-links">${W.devs.map((d) => `<button type="button" class="chip" aria-pressed="${d.id === W.id}" data-lw-dev="${esc(d.id)}">${esc(d.name)}</button>`).join('')}</div>` : '';
+    const btn = cam ? `data-lw-${on ? 'off' : 'on'}="1"` : on ? 'data-lw-off="1"' : 'data-lw-view="1"';
+    const label = cam ? (on ? L('Stop', 'Henti') : L('Start', 'Mula')) : (on ? L('Disconnect', 'Putus') : L('Watch', 'Tonton'));
     const card = (t, d) => `<div class="sc-tile"><span class="sc-k">${t}</span><span class="sc-sub">${d}</span></div>`;
     return `${sh(L('Live Watch', 'Pantau Langsung'), L('shelf camera', 'kamera rak'))}
     <div class="lw"><div>
-      <div class="lw-view ${on ? 'on' : ''}">${view}${on ? `<span class="sc-chip">${L('Live', 'Langsung')}</span>` : ''}</div>
-      <div class="row" style="margin-top:12px"><button class="btn primary big" data-lw-${on ? 'off' : 'on'}="1">${on ? L('Stop', 'Henti') : L('Start', 'Mula')}</button></div>
+      ${roles}
+      <div class="lw-view ${live ? 'on' : ''}">${view}${live ? `<span class="sc-chip"><i class="lw-dot"></i>${L('Live', 'Langsung')}</span>` : ''}</div>
+      <div class="row" style="margin-top:12px"><button class="btn primary big" ${btn}>${label}</button></div>
       ${devs}${W.err ? `<p class="sc-warn" style="margin-top:10px">${esc(W.err)}</p>` : ''}
     </div><div>
       <h2 class="h2" style="margin-top:0">${L('Alerts', 'Amaran')}</h2>
