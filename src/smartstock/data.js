@@ -3,6 +3,7 @@
  * and wraps the safe database functions (record_usage, receive_stock, record_waste, ...).
  * The demo account never touches this file's network calls. */
 import { supabase, supabaseConfigured } from '../lib/supabaseClient';
+import { scanRow } from './visionFlow.js';
 
 export const dataReady = supabaseConfigured;
 
@@ -271,6 +272,14 @@ export const reviewStockIn = (id, ok, reason) => rpc('review_stock_in', { p_requ
 // waste is taken from the oldest-expiry batches first (expired batches included); staff over the limit are refused
 export const waste = (p, q, reason = 'spoiled') => rpc('record_waste_product', { p_product: p.dbId, p_qty: q, p_reason: reason });
 export const writeOffExpired = () => rpc('write_off_expired', {});
+/* AI scan: save the scan the worker acted on, write it off inside the database rules (migration 0014), undo it */
+export async function saveScan(r, p) {
+  const u = await currentUser();
+  const row = must(await supabase.from('inspections').insert(scanRow(r, { companyId: CID, userId: u && u.id, productId: p.dbId })).select('inspection_id').single());
+  return row.inspection_id;
+}
+export const scanWaste = (inspectionId, kg) => rpc('ai_scan_waste', { p_inspection: inspectionId, p_qty: kg });
+export const undoScanWaste = (inspectionId) => rpc('undo_ai_waste', { p_inspection: inspectionId });
 
 export const requestWaste = (p, q, reason = 'spoiled') => rpc('request_approval', { p_kind: 'waste', p_payload: { product_id: p.dbId, qty: q, reason } });
 export const decideApproval = (id, ok, reason) => rpc('decide_approval', { p_approval: id, p_approve: ok, p_reason: reason || null });
