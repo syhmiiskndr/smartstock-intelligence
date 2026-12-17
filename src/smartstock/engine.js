@@ -13,6 +13,7 @@ import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.
 import { smartScan, targetCheck, targetMessage, scaleWeight } from './visionFlow.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
+import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
 export function mountVoiceApp(host, opts = {}) {
@@ -44,6 +45,7 @@ export function mountVoiceApp(host, opts = {}) {
    home:'M3 11l9-8 9 8M5 10v10h14V10',
    box:'M21 8l-9-5-9 5v8l9 5 9-5zM3 8l9 5 9-5M12 13v8',
    coin:'M12 3v18M16.500 7H10a3 3 0 000 6h4a3 3 0 010 6H7.500',
+   eye:'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12zM12 15a3 3 0 100-6 3 3 0 000 6',
    leaf:'M5 19C5 10 11 4 20 4c0 9-6 15-15 15zM5 19l8-8',
    check:'M20 6L9 17l-5-5',
    users:'M16 20v-2a4 4 0 00-4-4H7a4 4 0 00-4 4v2M9.500 10a3.500 3.500 0 100-7 3.500 3.500 0 000 7M21 20v-2a4 4 0 00-3-3.900M16 3.100a3.500 3.500 0 010 6.800',
@@ -81,7 +83,7 @@ export function mountVoiceApp(host, opts = {}) {
   const S={
    role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
-   audit:[],fresh:{res:null,scanning:false,n:0},rid:1
+   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null},rid:1
   };
   S.notes=[];S.range=7;S.orders=[];S.user=null;S.drawer=null;S.live=false;S.me=null;S.team=null;S.vendors=null;S.expired=null;
   S.rules={lowAlert:true,expAlert:true,anomaly:true,confirm:true,limit:15,adminFinance:false,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3};
@@ -283,7 +285,7 @@ export function mountVoiceApp(host, opts = {}) {
   const isOwner=()=>S.role==='owner';
   const isMgr=()=>S.role==='owner'||S.role==='admin';
   const canFin=()=>S.role==='owner'||(S.role==='admin'&&!!S.rules.adminFinance);
-  const ALLOW={owner:['home','analytics','stock','cost','fresh','ops','people','audit','rules'],admin:['home','stock','fresh','ops','people','audit'],staff:['home','stock','fresh']};
+  const ALLOW={owner:['home','analytics','stock','cost','fresh','watch','ops','people','audit','rules'],admin:['home','stock','fresh','watch','ops','people','audit'],staff:['home','stock','fresh']};
   const allowed=sc=>(ALLOW[S.role]||[]).includes(sc)||(sc==='cost'&&canFin());
   const who=()=>S.me?S.me.name:'';
   const roleName=r=>r==='owner'?L('Owner','Pemilik'):r==='admin'?'Admin':L('Staff','Staf');
@@ -337,12 +339,14 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function render(bloom){
    if(S.scene!=='fresh')stopCam();
+   if(S.scene!=='watch')stopWatch();
    stage.innerHTML=(S.live&&!P.length&&EMPTY_OK.includes(S.scene)?emptyScene:SCENES[S.scene]||missingScene)();
    if(bloom){stage.classList.remove('bloom');void stage.offsetWidth;stage.classList.add('bloom');stage.scrollTop=0}
    if(S.scene==='ops')bindOps();
    if(S.scene==='home'&&S.role!=='staff'){if(bloom){S.pl.picked=false;S.pl.shown=0;S.pl.seed=Math.random()*1e9|0;S.pl.dropAt=Date.now()}plCount();piles(bloom)}
    renderPetals();
    if(S.scene==='fresh')attachCam();
+   if(S.scene==='watch')attachWatch();
   }
 
   /* ---- Business Pulse (home for owner and admin): patch the page in place so tiles, gauge and bars animate ---- */
@@ -442,7 +446,7 @@ export function mountVoiceApp(host, opts = {}) {
   });
 
   /* petals */
-  const NAVALL=[['home','Home','Utama','home'],['analytics','Analytics','Analitik','trend'],['stock','Stock','Stok','box'],['cost','Cost','Kos','coin'],['fresh','Fresh','Segar','leaf'],['ops','Approve','Lulus','check'],['people','People','Orang','users'],['audit','Activity','Aktiviti','clock'],['rules','Rules','Tetapan','sliders']];
+  const NAVALL=[['home','Home','Utama','home'],['analytics','Analytics','Analitik','trend'],['stock','Stock','Stok','box'],['cost','Cost','Kos','coin'],['fresh','Fresh','Segar','leaf'],['watch','Watch','Pantau','eye'],['ops','Approve','Lulus','check'],['people','People','Orang','users'],['audit','Activity','Aktiviti','clock'],['rules','Rules','Tetapan','sliders']];
   const navList=()=>NAVALL.filter(n=>allowed(n[0]));
 
   function openMenu(){closeCmd();$('#petals').classList.add('open');$('#scrim').hidden=false;$('#b-menu').setAttribute('aria-pressed','true')}
@@ -866,6 +870,15 @@ export function mountVoiceApp(host, opts = {}) {
    const F=S.fresh,v=stage.querySelector('#ss-cam');
    if(v&&F.stream&&v.srcObject!==F.stream){v.srcObject=F.stream;v.play().catch(()=>{})}
   }
+  /* Live Watch camera: opens a webcam only. The detector and alerts are added later. */
+  function stopWatch(){const W=S.watch;if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}}
+  function attachWatch(){const W=S.watch,v=stage.querySelector('#lw-cam');if(v&&W.stream&&v.srcObject!==W.stream){v.srcObject=W.stream;v.play().catch(()=>{})}}
+  async function startWatch(id){
+   const W=S.watch;stopWatch();W.err='';
+   try{W.stream=await openCamera(id);W.id=W.stream.getVideoTracks()[0].getSettings().deviceId||id||'';W.devs=await listCameras();W.wake=await keepAwake()}
+   catch(e){stopWatch();W.err=cameraError(e,L)}
+   refresh();
+  }
   async function startCam(){
    const F=S.fresh;
    try{
@@ -955,6 +968,9 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-scan]'))return scan();
    if(b=t.closest('#stage [data-upload]')){stopCam();return photoInput.click()}
    if(b=t.closest('#stage [data-cam-off]')){stopCam();return refresh()}
+   if(b=t.closest('#stage [data-lw-on]'))return startWatch(S.watch.id);
+   if(b=t.closest('#stage [data-lw-off]')){stopWatch();return refresh()}
+   if(b=t.closest('#stage [data-lw-dev]'))return startWatch(b.dataset.lwDev);
    if(b=t.closest('#stage [data-clear]')){stopCam();const F=S.fresh;if(F.shot){URL.revokeObjectURL(F.shot);F.shot=null}F.res=null;return refresh()}
    if(b=t.closest('#stage [data-retake]')){S.fresh.res=null;return scan()}
    if(b=t.closest('#stage [data-decide]')){const ok=b.dataset.decide==='ok';log(L('(button)','(butang)'),ok?L('Approve','Lulus'):L('Reject','Tolak'),L('Done','Dilaksana'));return decide(ok)}
@@ -1191,7 +1207,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
 
   /* dock (replaces the sidebar) with macOS-style magnification */
-  const DKG={home:['#5AC8FA','#007AFF'],analytics:['#FF8AD8','#E5359B'],stock:['#FFB340','#FF7A00'],cost:['#4CD964','#1FAE4B'],fresh:['#5EE0D0','#14A7B8'],ops:['#FF6B5E','#E5243B'],people:['#C98BF5','#8B3FD1'],audit:['#7D8CFF','#4A4FD6'],rules:['#A8A8B0','#6B6B73']};
+  const DKG={home:['#5AC8FA','#007AFF'],analytics:['#FF8AD8','#E5359B'],stock:['#FFB340','#FF7A00'],cost:['#4CD964','#1FAE4B'],fresh:['#5EE0D0','#14A7B8'],watch:['#FFD60A','#FF9F0A'],ops:['#FF6B5E','#E5243B'],people:['#C98BF5','#8B3FD1'],audit:['#7D8CFF','#4A4FD6'],rules:['#A8A8B0','#6B6B73']};
   function renderPetals(){
    const di=$('#dockitems'),keep=di.scrollLeft;
    di.innerHTML=navList().map(([id,en,ms,icon])=>{const g=DKG[id],b=id==='ops'&&pending().length?`<u>${pending().length}</u>`:'';
@@ -1417,7 +1433,7 @@ export function mountVoiceApp(host, opts = {}) {
     },
     destroy() {
       offs.forEach((f) => f());
-      clearLive(); clearInterval(hintTimer); stopCam();
+      clearLive(); clearInterval(hintTimer); stopCam(); stopWatch();
       try { rec && rec.abort(); } catch (e) { /* mic not running */ }
       if (rc) { rc.cancel(); rc = null; }
       root.remove();
