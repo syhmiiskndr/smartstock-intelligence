@@ -105,3 +105,19 @@ export function targetMessage(chk, fruit, L) {
   if (chk.status.startsWith('add')) return L(`Add about ${chk.diffGrams} g more${pcs}.`, `Tambah lebih kurang ${chk.diffGrams} g lagi${pcs}.`);
   return L(`Too much: take out about ${chk.diffGrams} g${pcs}.`, `Terlebih: keluarkan lebih kurang ${chk.diffGrams} g${pcs}.`);
 }
+
+/** The inspections row for a scan the worker acts on, using the values after any +/- correction.
+ *  The table only knows 'fresh' and 'spoiled' (our model says 'rotten'), so it is mapped here. */
+export function scanRow(r, { companyId, userId, productId }) {
+  return {
+    company_id: companyId, user_id: userId, product_id: productId,
+    predicted_label: r.fruit || null,
+    freshness_label: r.bad ? 'spoiled' : 'fresh',
+    confidence_score: Math.round((r.conf || 0)) / 100,
+    model_version: (r.row && r.row.model_version) || (r.source === 'claude' ? 'claude-backup' : null),
+    confirmation_status: r.needs ? 'needs_review' : 'auto_accepted',
+    weight_g: r.weight ? Math.round(r.weight.grams) : null,
+    piece_count: r.weight ? r.weight.count : null,
+    source: ['model', 'claude', 'manual'].includes(r.source) ? r.source : null,
+  };
+}

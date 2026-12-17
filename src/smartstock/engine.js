@@ -714,6 +714,30 @@ export function mountVoiceApp(host, opts = {}) {
   const QOPT=(t,p)=>p.unit==='biji'?[10,30,60]:t==='order'?[10,20,50]:[.5,1,2,5];
   const VERB=()=>({usage:L('Use','Guna'),receive:L('Receive','Terima'),order:'Order',waste:L('Waste','Buang')});
   function startDraft(type,item,qty,u,said){S.draft={type,item,qty,u,said};advance()}
+  /* Scan card, one tap: save the scan and let the database write it off if its rules allow (spoiled, confident, under the kg limit).
+     Anything it refuses goes the normal confirm / approval way, so a worker is never stuck. */
+  async function scanWasteFlow(r,it){
+   const kg=Math.round(r.weight.grams)/1000,said=L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`);
+   const p=it&&prod(it);
+   if(!S.live||!p||p.unit!=='kg')return startDraft('waste',it,kg,'kg',said);
+   try{
+    const id=await DB.saveScan(r,p);
+    await DB.scanWaste(id,kg);
+    rehydrate();S.pulse=p.id;
+    panel({state:L('Recorded','Direkod'),tone:'ok',title:L(`Waste logged: ${kg} kg ${pn(p).toLowerCase()}.`,`Sisa ${kg} kg ${pn(p).toLowerCase()} direkod.`),
+     body:L('Taken from the oldest batch and tagged AI scan.','Diambil daripada kelompok tertua dan ditanda imbasan AI.'),
+     chips:[{label:L('Undo','Buat asal'),fn:()=>undoScan(id,p)}],ttl:30000});
+   }catch(e){
+    notify('warn',L('Needs a check','Perlu semakan'),String(e&&e.message||e));
+    startDraft('waste',it,kg,'kg',said);
+   }
+  }
+  async function undoScan(id,p){
+   try{
+    await DB.undoScanWaste(id);rehydrate();S.pulse=p.id;
+    panel({state:L('Undone','Dibuat asal'),tone:'ok',title:L(`${pn(p)} stock put back.`,`Stok ${pn(p).toLowerCase()} dipulihkan.`),ttl:6000});
+   }catch(e){notify('bad',L('Could not undo','Tidak dapat buat asal'),String(e&&e.message||e))}
+  }
   function cancelDraft(){S.draft=null;panel({state:L('Cancelled','Dibatalkan'),title:L('No changes made.','Tiada perubahan dibuat.'),ttl:2500})}
   function advance(){
    const d=S.draft;if(!d)return;
@@ -922,7 +946,7 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-stockin]')){const r=S.fresh.res;if(!r||!r.weight)return;const it=findItem(norm(r.fruit||''));
     return startDraft('receive',it,Math.round(r.weight.grams)/1000,'kg',L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`))}
    if(b=t.closest('#stage [data-waste]')){const r=S.fresh.res;if(!r||!r.weight)return;const it=findItem(norm(r.fruit||''));
-    return startDraft('waste',it,Math.round(r.weight.grams)/1000,'kg',L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`))}
+    return scanWasteFlow(r,it)}
    if(b=t.closest('#stage [data-pieces]')){const F=S.fresh,r=F.res,w=r&&r.weight;if(!w)return;
     r.weight=scaleWeight(w,w.count+Number(b.dataset.pieces));
     if(F.target)r.target=targetCheck(r.weight.grams,F.target.kg*1000,r.weight.each.g);

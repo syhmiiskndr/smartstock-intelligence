@@ -1,5 +1,5 @@
 // Fallback chain + recipe target check, with fakes for the AI service and the Worker. Run: node src/smartstock/test/visionFlow.test.mjs
-import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight } from '../visionFlow.js';
+import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight, scanRow } from '../visionFlow.js';
 import { toScanResult } from '../aiClient.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const L=(en)=>en;
@@ -58,3 +58,13 @@ ok(w7.count === 7 && w7.grams === 840 && w7.low_g === 630 && w7.high_g === 1120,
 let w = w3; for (let i = 0; i < 40; i++) w = scaleWeight(w, w.count + 1); for (let i = 0; i < 40; i++) w = scaleWeight(w, w.count - 1);
 ok(w.count === 3 && w.grams === 360 && w.low_g === 270, '40 x + then 40 x - comes back to the start (no rounding drift)');
 ok(scaleWeight(w3, 0).count === 1 && scaleWeight(w3, -2).grams === 120, 'never below one piece');
+
+// the row saved to inspections: the table only allows fresh / spoiled
+const base = { fruit: 'banana', bad: true, conf: 91, source: 'model', needs: false, weight: { count: 3, grams: 359.6 }, row: { model_version: 'freshness_v4' } };
+const ids = { companyId: 7, userId: 'u1', productId: 3 };
+let sr = scanRow(base, ids);
+ok(sr.freshness_label === 'spoiled' && sr.confidence_score === 0.91 && sr.weight_g === 360 && sr.piece_count === 3, 'scan row: rotten is saved as spoiled, 91% as 0.91, grams rounded');
+ok(sr.company_id === 7 && sr.user_id === 'u1' && sr.product_id === 3 && sr.model_version === 'freshness_v4' && sr.confirmation_status === 'auto_accepted' && sr.source === 'model', 'scan row: ids, model version, status and source');
+sr = scanRow({ ...base, bad: false, needs: true, source: 'claude', row: null, weight: null }, ids);
+ok(sr.freshness_label === 'fresh' && sr.confirmation_status === 'needs_review' && sr.model_version === 'claude-backup' && sr.weight_g === null && sr.piece_count === null, 'scan row: fresh, check-needed Claude answer without weight');
+ok(scanRow({ ...base, source: 'weird' }, ids).source === null, 'scan row: unknown source is not saved (table check would refuse it)');
