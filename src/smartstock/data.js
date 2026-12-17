@@ -4,6 +4,7 @@
  * The demo account never touches this file's network calls. */
 import { supabase, supabaseConfigured } from '../lib/supabaseClient';
 import { scanRow } from './visionFlow.js';
+import { realtimeChannel } from './watchLink.js';
 
 export const dataReady = supabaseConfigured;
 
@@ -249,6 +250,8 @@ export async function loadAll() {
 const rpc = async (fn, args) => { const { error, data } = await supabase.rpc(fn, args); if (error) throw error; return data; };
 
 /* sample data: load the fruit-shop sample into an empty company, or wipe and reload it on a demo company */
+// Live Watch: the channel the camera laptop and the viewing phones of this company talk through.
+export const watchChannel = () => { if (!CID) throw new Error('Sign in first.'); return realtimeChannel(supabase, `watch-${CID}`); };
 export const seedSample = () => rpc('seed_demo_fruit_shop');
 export const resetDemo = () => rpc('reset_demo');
 export const usage = (p, q) => rpc('record_usage', { p_product: p.dbId, p_qty: q });
