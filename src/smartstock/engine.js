@@ -586,7 +586,8 @@ export function mountVoiceApp(host, opts = {}) {
   const V={usage:/\b(guna|digunakan|used|use|potong|keluarkan|pakai|dipakai)\b/,receive:/\b(terima|receive|received|receiving|masuk|tambah|restock|arrived|delivered|delivery|sampai)\b/,order:/\b(order|tempah|pesan|beli|purchase)\b/,waste:/\b(buang|membuang|dibuang|buangkan|campak|waste|wasted|rosak|basi|spoiled|threw|throw|thrown|dumped)\b/};
   const YES=/\b(ya|yes|betul|ok|okay|confirm|setuju|boleh|sahkan|correct)\b/, NO=/\b(tak|tidak|no|batal|cancel|salah|ulang)\b/;
   const NAVR=[['analytics',/\b(analytics|analitik|analisis|analysis|trend|graf|chart|ramalan|forecast)\b/],['home',/\b(utama|home|dashboard|balik|mula)\b/],['stock',/\b(stok|stock|produk|product|inventori|inventory|barang)\b/],['cost',/\b(kos|cost|kewangan|belanja)\b/],
-   ['fresh',/\b(segar|fresh|freshness|kesegaran|imbas|scan|sisa|waste)\b/],['ops',/\b(lulus|kelulusan|approve|approval|approvals|tindakan|operasi|operations)\b/],['rules',/\b(rules|automation|settings|tetapan|automasi|peraturan)\b/],['people',/\b(pasukan|team|staf|staff|pembekal|supplier|suppliers|orang|people)\b/]];
+   ['fresh',/\b(segar|fresh|freshness|kesegaran|imbas|scan|sisa|waste)\b/],['ops',/\b(lulus|kelulusan|approve|approval|approvals|tindakan|operasi|operations)\b/],['rules',/\b(rules|automation|settings|tetapan|automasi|peraturan)\b/],['people',/\b(pasukan|team|staf|staff|pembekal|supplier|suppliers|orang|people)\b/],
+   ['watch',/\b(live|watch|kamera|camera|cctv|pantau|pantauan|tonton)\b/],['audit',/\b(activity|aktiviti|audit|log|sejarah|history)\b/]];
   const navName=id=>{const n=NAVALL.find(x=>x[0]===id);return n?L(n[1],n[2]).toLowerCase():id};
   const INTENT={order:['Order','Order'],usage:['Use stock','Guna stok'],receive:['Receive stock','Terima stok'],waste:['Report waste','Lapor sisa']};
 

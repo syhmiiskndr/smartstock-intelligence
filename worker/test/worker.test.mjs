@@ -17,6 +17,7 @@ ai.reply='{"intent":"waste","item_id":"zzz","qty":-3,"unit":"lbs"}';r=await call
 ok(j.intent&&j.intent.item_id===null&&j.intent.qty===null&&j.intent.unit===null,'invented id, bad qty, bad unit are dropped');
 ai.reply='sure! {"intent":"stock_question","item_id":null} thanks';j=await (await call({text:'berapa',products})).json();ok(j.intent===null,'stock_question without item rejected');
 ai.reply='I cannot help';j=await (await call({text:'hi',products})).json();ok(j.intent===null,'non-JSON -> null');
+ai.reply='{"intent":"navigate","screen":"watch"}';j=await (await call({text:'open live watch',products})).json();ok(j.intent&&j.intent.intent==='navigate'&&j.intent.screen==='watch','live watch screen accepted');
 ai.reply='{"intent":"navigate","screen":"admin"}';j=await (await call({text:'hi',products})).json();ok(j.intent===null,'unknown screen rejected');
 ai.reply='{"intent":"drop table","item_id":null}';j=await (await call({text:'hi',products})).json();ok(j.intent===null,'unknown intent rejected');
 ai.throw=true;r=await call({text:'hi',products});ok(r.status===502,'AI failure -> 502');ai.throw=false;
