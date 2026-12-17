@@ -18,6 +18,7 @@ src/pages/*.jsx  one tiny page per route, same pattern as the other pages
 | `/` | `Home.jsx` | `scenes/home.js` |
 | `/analytics` | `Analytics.jsx` | `scenes/analytics.js` (owner only) |
 | `/stock` | `Stock.jsx` | `scenes/stock.js` |
+| `/watch` | `Watch.jsx` | `scenes/watch.js` (owner and admin; webcam only for now) |
 | `/cost` | `Cost.jsx` | `scenes/cost.js` |
 | `/fresh` | `Fresh.jsx` | `scenes/fresh.js` |
 | `/approvals` | `Approvals.jsx` | `scenes/ops.js` |

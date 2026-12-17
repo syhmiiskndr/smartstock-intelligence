@@ -9,6 +9,7 @@ export const VOICE_ROUTES = {
   stock: '/stock',
   cost: '/cost',
   fresh: '/fresh',
+  watch: '/watch',
   ops: '/approvals',
   people: '/people',
   audit: '/activity',
