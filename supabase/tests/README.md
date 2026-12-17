@@ -13,3 +13,4 @@ tasks (writes only through functions), the manager-only activity feed (stock, ch
 `0009_autonomy_and_settings.sql` runs after 0008; `07_autonomy_settings.sql` checks that only the owner can change rules (bad keys/values refused), suggest/draft/auto purchasing,
 per-order limit and daily cap, auto-orders attributed to SmartStock AI and never duplicated, and the low-stock / expiry alert switches.
 `0013_demo_pictures.sql` runs after 0012; `09_demo_pictures.sql` checks that the demo skus get their sticker path on insert (so "Reset demo data" keeps them), other skus and existing pictures are untouched.
+`0014_ai_scan_waste.sql` runs after 0013; `10_ai_scan_waste.sql` checks the auto-waste rules (spoiled + confident + under the kg limit + kg items, one scan = one deduction, staff limit, switch off), oldest-batch-first deduction, exact undo (managers any time, staff within 1 hour), update_settings still owner-only with the three new keys, and company isolation.
