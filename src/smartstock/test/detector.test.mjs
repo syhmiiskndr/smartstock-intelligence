@@ -1,5 +1,5 @@
 // Run: node src/smartstock/test/detector.test.mjs
-import { letterbox, decode, countBy } from '../detector.js';
+import { letterbox, decode, countBy, MODELS, FRUIT } from '../detector.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const near=(a,b,e=0.6)=>Math.abs(a-b)<=e;
 // 1280x720 picture at max 640: 640x360, padded to 640x384, 12 px grey above and below
@@ -19,3 +19,9 @@ const c=decode(out,[1,rows,n],lb,{conf:0.35,iou:0.5,names:['a','b','c']});
 ok(c.length===2&&countBy(c).b===2,'two separate objects of one class are both kept and counted');
 set(1,324,202,100,80,0,0.7);  // overlapping but another class
 ok(decode(out,[1,rows,n],lb,{conf:0.35,iou:0.5,names:['a','b','c']}).length===2,'overlapping boxes of different classes both stay');
+// the fruit model has a fixed 640x640 input: pad to exactly that, not to a multiple of 32
+const fx=letterbox(1280,720,640,true);
+ok(fx.W===640&&fx.H===640&&fx.padX===0&&fx.padY===140&&fx.nh===360&&fx.scale===0.5,'fixed-input letterbox pads a 16:9 picture to 640x640');
+const fr=decode(Object.assign(new Float32Array(10*1),{[0]:320,[1]:320,[2]:100,[3]:100,[4+1]:0.9}),[1,10,1],fx,{names:MODELS.fruit.names});
+ok(fr.length===1&&fr[0].name==='banana'&&FRUIT.has(fr[0].name),'fruit model class 1 is banana and counts as fruit');
+ok(MODELS.fruit.names.length===6&&MODELS.fruit.names.every((n)=>FRUIT.has(n))&&MODELS.coco.names.length===80,'both models list their classes');
