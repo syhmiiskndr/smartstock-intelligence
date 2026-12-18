@@ -1,8 +1,8 @@
 // Object detection for Live Watch, running inside the browser (onnxruntime-web) on the laptop that has the webcam.
-// shortcut: the runtime and the model are loaded from jsDelivr (the model is 38 MB, over the 25 MB Cloudflare asset limit), so the first start needs internet; the browser keeps them afterwards.
+// shortcut: the runtime comes from jsDelivr and the model from GitHub raw (38 MB, over the 25 MB Cloudflare asset limit; jsDelivr refuses it with 403), so the first start needs internet; the browser keeps them afterwards.
 // shortcut: this is the stock COCO detector (80 classes); swap MODEL_URL and NAMES when our own fruit model is ready.
 export const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
-export const MODEL_URL = 'https://cdn.jsdelivr.net/gh/syhmiiskndr/smartstock-intelligence@main/ai/service/models/detector.onnx';
+export const MODEL_URL = 'https://raw.githubusercontent.com/syhmiiskndr/smartstock-intelligence/main/ai/service/models/detector.onnx';
 export const NAMES = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"];
 export const FRUIT = new Set(['banana', 'apple', 'orange']);
 
