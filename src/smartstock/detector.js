@@ -1,18 +1,24 @@
 // Object detection for Live Watch, running inside the browser (onnxruntime-web) on the laptop that has the webcam.
 // shortcut: the runtime comes from jsDelivr and the model from GitHub raw (38 MB, over the 25 MB Cloudflare asset limit; jsDelivr refuses it with 403), so the first start needs internet; the browser keeps them afterwards.
-// shortcut: this is the stock COCO detector (80 classes); swap MODEL_URL and NAMES when our own fruit model is ready.
+// Two models: the stock COCO detector (80 classes, the default) and our own fruit model (6 classes, fixed 640x640 input, 10 MB so it ships with the site).
+// shortcut: the fruit model is trained on a public dataset and has not been measured on our own webcam photos yet; the picker lets us compare the two side by side.
 export const ORT_BASE = 'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.31.1/dist/';
 export const MODEL_URL = 'https://raw.githubusercontent.com/syhmiiskndr/smartstock-intelligence/main/ai/service/models/detector.onnx';
 export const NAMES = ["person", "bicycle", "car", "motorcycle", "airplane", "bus", "train", "truck", "boat", "traffic light", "fire hydrant", "stop sign", "parking meter", "bench", "bird", "cat", "dog", "horse", "sheep", "cow", "elephant", "bear", "zebra", "giraffe", "backpack", "umbrella", "handbag", "tie", "suitcase", "frisbee", "skis", "snowboard", "sports ball", "kite", "baseball bat", "baseball glove", "skateboard", "surfboard", "tennis racket", "bottle", "wine glass", "cup", "fork", "knife", "spoon", "bowl", "banana", "apple", "sandwich", "orange", "broccoli", "carrot", "hot dog", "pizza", "donut", "cake", "chair", "couch", "potted plant", "bed", "dining table", "toilet", "tv", "laptop", "mouse", "remote", "keyboard", "cell phone", "microwave", "oven", "toaster", "sink", "refrigerator", "book", "clock", "vase", "scissors", "teddy bear", "hair drier", "toothbrush"];
-export const FRUIT = new Set(['banana', 'apple', 'orange']);
+export const FRUIT_NAMES = ['apple', 'banana', 'grape', 'orange', 'pineapple', 'watermelon'];
+export const FRUIT = new Set(FRUIT_NAMES);
+export const MODELS = {
+  coco: { url: MODEL_URL, names: NAMES, fixed: false },
+  fruit: { url: '/models/fruit_detector.onnx', names: FRUIT_NAMES, fixed: true },
+};
 
 const up32 = (n) => Math.ceil(n / 32) * 32;
 
-// Scale the picture to fit `max` and pad it to a multiple of 32 with grey, like the server does.
-export function letterbox(w, h, max = 640) {
+// Scale the picture to fit `max` and pad it with grey: to a multiple of 32 like the server does, or to exactly max x max for a model with a fixed input.
+export function letterbox(w, h, max = 640, fixed = false) {
   const scale = Math.min(max / w, max / h);
   const nw = Math.round(w * scale), nh = Math.round(h * scale);
-  const W = up32(nw), H = up32(nh);
+  const W = fixed ? max : up32(nw), H = fixed ? max : up32(nh);
   return { scale, nw, nh, W, H, padX: Math.floor((W - nw) / 2), padY: Math.floor((H - nh) / 2), w, h };
 }
 
@@ -45,12 +51,15 @@ export function decode(out, dims, lb, { conf = 0.35, iou = 0.5, names = NAMES } 
 
 export const countBy = (boxes) => boxes.reduce((m, b) => { m[b.name] = (m[b.name] || 0) + 1; return m; }, {});
 
-export async function createDetector({ ortBase = ORT_BASE, modelUrl = MODEL_URL, size = 640 } = {}) {
+export async function createDetector({ ortBase = ORT_BASE, model = 'coco', size = 640 } = {}) {
+  const m = MODELS[model];
+  if (!m) throw new Error(`Unknown model: ${model}`);
   const ort = await import(/* @vite-ignore */ `${ortBase}ort.webgpu.min.mjs`);
   ort.env.wasm.wasmPaths = ortBase;
-  const res = await fetch(modelUrl);
+  const res = await fetch(m.url);
   if (!res.ok) throw new Error(`Model download failed (${res.status})`);
   const bytes = new Uint8Array(await res.arrayBuffer());
+  if (bytes.length < 1e6) throw new Error('Model file is missing or broken'); // a missing file on the site comes back as a small web page, not an error
   let backend = 'WebGPU', session;
   try {
     if (!navigator.gpu) throw new Error('no WebGPU');
@@ -62,16 +71,16 @@ export async function createDetector({ ortBase = ORT_BASE, modelUrl = MODEL_URL,
   const cv = document.createElement('canvas');
   const ctx = cv.getContext('2d', { willReadFrequently: true });
   async function detect(video, opts) {
-    const lb = letterbox(video.videoWidth, video.videoHeight, size);
+    const lb = letterbox(video.videoWidth, video.videoHeight, size, m.fixed);
     cv.width = lb.W; cv.height = lb.H;
     ctx.fillStyle = '#727272'; ctx.fillRect(0, 0, lb.W, lb.H);
     ctx.drawImage(video, lb.padX, lb.padY, lb.nw, lb.nh);
     const px = ctx.getImageData(0, 0, lb.W, lb.H).data, plane = lb.W * lb.H, data = new Float32Array(3 * plane);
     for (let i = 0; i < plane; i++) { data[i] = px[4 * i] / 255; data[plane + i] = px[4 * i + 1] / 255; data[2 * plane + i] = px[4 * i + 2] / 255; }
     const out = (await session.run({ images: new ort.Tensor('float32', data, [1, 3, lb.H, lb.W]) })).output0;
-    return decode(out.data, out.dims, lb, opts);
+    return decode(out.data, out.dims, lb, { ...opts, names: m.names });
   }
-  return { backend, detect };
+  return { backend, detect, release: () => session.release() };
 }
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

@@ -18,11 +18,13 @@ export default function watchScene(api) {
     const btn = cam ? `data-lw-${on ? 'off' : 'on'}="1"` : on ? 'data-lw-off="1"' : 'data-lw-view="1"';
     const label = cam ? (on ? L('Stop', 'Henti') : L('Start', 'Mula')) : (on ? L('Disconnect', 'Putus') : L('Watch', 'Tonton'));
     const det = cam && on ? `<button class="btn big" data-lw-det="1" ${W.det.loading ? 'disabled' : ''}>${W.det.loading ? L('Loading model…', 'Memuat model…') : W.det.on ? L('Stop detecting', 'Henti pengesanan') : L('Detect objects', 'Kesan objek')}</button>` : '';
+    const pick = cam && on ? `<div class="row cam-links" style="margin-top:12px"><span class="demo-note" style="margin:0">${L('Model', 'Model')}</span>${[['coco', L('General', 'Umum')], ['fruit', L('Fruit', 'Buah')]].map(([k, t]) => `<button type="button" class="chip" aria-pressed="${W.det.model === k}" data-lw-model="${k}" ${W.det.loading ? 'disabled' : ''}>${t}</button>`).join('')}</div>` : '';
     const card = (t, d) => `<div class="sc-tile"><span class="sc-k">${t}</span><span class="sc-sub">${d}</span></div>`;
     return `${sh(L('Live Watch', 'Pantau Langsung'), L('shelf camera', 'kamera rak'))}
     <div class="lw"><div>
       ${roles}
       <div class="lw-view ${live ? 'on' : ''}">${view}${live ? `<span class="sc-chip"><i class="lw-dot"></i>${L('Live', 'Langsung')}</span>` : ''}</div>
+      ${pick}
       <div class="row" style="margin-top:12px"><button class="btn primary big" ${btn}>${label}</button>${det}</div>
       ${cam && W.det.on ? '<p class="demo-note" id="lw-stat" style="margin:10px 2px 0"></p><div class="row cam-links" id="lw-counts"></div>' : ''}
       ${devs}${W.err || W.det.err ? `<p class="sc-warn" style="margin-top:10px">${esc(W.err || W.det.err)}</p>` : ''}
@@ -32,7 +34,7 @@ export default function watchScene(api) {
         ${card(L('Out of stock', 'Stok habis'), L('Tells you when the shelf is empty.', 'Beritahu bila rak kosong.'))}
         ${card(L('Someone took stock', 'Ada orang ambil stok'), L('Tells you when 1 or 2 items leave the shelf.', 'Beritahu bila 1 atau 2 item keluar dari rak.'))}
       </div>
-      <p class="demo-note">${L('Alerts are not switched on yet. Detect objects only shows what the camera sees (a general model for now, not our own fruit model).', 'Amaran belum aktif. Kesan objek hanya menunjukkan apa yang kamera nampak (model umum buat masa ini, bukan model buah kita).')}</p>
+      <p class="demo-note">${L('Alerts are not switched on yet. Detect objects only shows what the camera sees. General knows 80 everyday objects; Fruit is our own model for apple, banana, grape, orange, pineapple and watermelon, not measured on our webcam yet.', 'Amaran belum aktif. Kesan objek hanya menunjukkan apa yang kamera nampak. Umum kenal 80 objek biasa; Buah ialah model kita sendiri untuk epal, pisang, anggur, oren, nanas dan tembikai, belum diukur pada webcam kita.')}</p>
     </div></div>`;
   }
 
