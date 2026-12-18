@@ -837,7 +837,8 @@
 /* Live Watch */
 #ss-root .lw{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:22px;align-items:start;margin-top:22px}
 #ss-root .lw-view{position:relative;aspect-ratio:16/9;border-radius:30px;background:radial-gradient(circle at 50% 45%,#2c2c2e,#0b0b0c);overflow:hidden;display:grid;place-items:center;box-shadow:var(--shadow-lg)}
-#ss-root .lw-view video{width:100%;height:100%;object-fit:cover}
+#ss-root .lw-view video,#ss-root .lw-view canvas{width:100%;height:100%;object-fit:contain}
+#ss-root .lw-view canvas{position:absolute;inset:0;pointer-events:none}
 #ss-root .lw-off{display:flex;flex-direction:column;gap:6px;text-align:center;color:#fff;padding:0 24px}
 #ss-root .lw-off span{opacity:.7;font-size:13px}
 @media (max-width:760px){#ss-root .lw{grid-template-columns:1fr}}
