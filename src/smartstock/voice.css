@@ -847,3 +847,4 @@
 @keyframes lw-live{50%{opacity:.15}}
 @media (prefers-reduced-motion:reduce){#ss-root .lw-dot{animation:none}}
 #ss-root .lw .chip[aria-pressed=true]{background:var(--accent);color:#fff}
+#ss-root .lw-ev{margin:6px 2px 0;font-size:.92rem}#ss-root .lw-ev time{opacity:.6;margin-right:6px;font-variant-numeric:tabular-nums}#ss-root .lw-ev.out{color:var(--danger,#ff6b5e);font-weight:600}
