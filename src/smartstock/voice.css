@@ -864,3 +864,4 @@
 #ss-root .lw-tile.good b,#ss-root .lw-tile.bad b,#ss-root .lw-tile.wait b{font-size:15px}
 #ss-root .lw-tile.good{background:var(--ok-soft)}#ss-root .lw-tile.good b,#ss-root .lw-tile.good span{color:var(--ok)}
 #ss-root .lw-tile.bad{background:var(--bad-soft)}#ss-root .lw-tile.bad b,#ss-root .lw-tile.bad span{color:var(--bad)}
+#ss-root .lw .btn{display:inline-flex;align-items:center;gap:8px}
