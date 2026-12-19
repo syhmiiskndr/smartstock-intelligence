@@ -302,7 +302,7 @@ export function mountVoiceApp(host, opts = {}) {
   /* what the forecast is based on, shown next to every prediction so people know how much to trust it */
   const aiTag=p=>{const f=p.fc;if(!f)return '';
    if(f.method==='rules')return L('AI learning: no usage yet, using your reorder level','AI belajar: belum ada penggunaan, guna paras susun semula anda');
-   if(f.method==='ml')return L(`AI forecast: CatBoost model, ${Math.round(f.conf*100)}% confident`,`Ramalan AI: model CatBoost, yakin ${Math.round(f.conf*100)}%`);
+   if(f.method==='ml')return L('AI forecast: CatBoost model (trained on simulated data)','Ramalan AI: model CatBoost (dilatih dengan data simulasi)');
    if(f.dataDays<14)return L(`AI learning: ${f.dataDays} of 14 days of usage`,`AI belajar: ${f.dataDays} daripada 14 hari penggunaan`);
    return L(`AI forecast: weekday pattern, ${Math.round(f.conf*100)}% confident`,`Ramalan AI: corak hari minggu, yakin ${Math.round(f.conf*100)}%`)};
   const suggest=p=>p.fc&&p.fc.need&&p.fc.qty>0?p.fc.qty:Math.max(10,Math.round((p.avg*2.5-p.qty)/10)*10);

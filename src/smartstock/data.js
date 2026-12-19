@@ -99,7 +99,7 @@ export async function loadAll() {
   try { await supabase.rpc('generate_tasks'); } catch (e) { /* ignore */ }
   const todayISO = new Date().toISOString().slice(0, 10);
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ] = await Promise.all([
+  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ, mlQ] = await Promise.all([
     supabase.from('profiles').select('user_id, full_name, role, company_id, is_active, email'),
     supabase.from('companies').select('*'),
     supabase.from('product_overview').select('*').order('product_name'),
@@ -121,6 +121,8 @@ export async function loadAll() {
     supabase.from('forecasts').select('*').not('forecast_date', 'is', null).order('generated_at', { ascending: false }).limit(300),
     supabase.rpc('daily_metrics', { p_days: 120 }),
     supabase.from('tasks').select('*').or(`status.eq.open,and(status.eq.done,done_at.gte.${startOfToday.toISOString()})`).order('created_at', { ascending: false }).limit(120),
+    // CatBoost daily predictions; an error here (table not migrated yet) just means Analytics keeps its own maths
+    supabase.from('demand_predictions').select('product_id, origin, day, qty').gte('day', todayISO),
   ]);
   const prof = orThrow(profiles), comp = orThrow(companies), ov = orThrow(overview), bat = orThrow(batches),
     tx = orThrow(txs), ws = orThrow(wastes), vend = orThrow(vendors);
@@ -149,6 +151,8 @@ export async function loadAll() {
   // newest forecast per product
   const fcBy = {};
   for (const f of (forecastsQ.data || [])) if (!fcBy[f.product_id]) fcBy[f.product_id] = f;
+  const mlBy = {};
+  for (const r of (mlQ.data || [])) { const m = mlBy[r.product_id] || (mlBy[r.product_id] = { origin: r.origin, byDay: {} }); m.byDay[r.day] = num(r.qty); if (r.origin > m.origin) m.origin = r.origin; }
   const products = ov.map((p) => {
     const a = agg[p.product_id] || {};
     const f = fcBy[p.product_id];
@@ -169,7 +173,7 @@ export async function loadAll() {
       qty: num(p.on_hand), cap: num(p.capacity) || reorder * 4, reorder,
       cost: a.q > 0 ? a.v / a.q : 0,
       exp: p.next_expiry ? Math.max(0, dayDiff(p.next_expiry, new Date())) : 999,
-      avg: Math.max(fa || num(p.avg_daily_use), 0.05), fc,
+      avg: Math.max(fa || num(p.avg_daily_use), 0.05), fc, ml: mlBy[p.product_id] || null,
       sup: a.sup || (vend[0] && vend[0].vendor_name) || '-', supId: a.supId || (vend[0] && vend[0].vendor_id) || null,
     };
   });
