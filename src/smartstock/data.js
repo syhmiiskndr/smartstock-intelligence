@@ -59,17 +59,23 @@ const orThrow = (r) => { if (r.error) throw r.error; return r.data || []; };
  * Supabase forecast_history() -> AI service POST /forecast (CatBoost) -> save_demand_predictions() -> generate_forecasts().
  * Any failure (no AI service, model missing, offline) just leaves the built-in forecast in place.
  * When new predictions are saved it fires the window event 'ss-ml-forecast' so the screen reloads its numbers. */
-const ML_KEY = 'ss-ml-forecast';
 let mlRunning = false;
+let mlFailAt = 0; // a failed try is not repeated for 2 minutes (Render asleep, no network)
+let mlDone = ''; // user + day this page already has predictions for (memory only: a stored flag outlived a demo reset)
 // the last result is kept for Analytics, which explains why the AI forecast is off instead of staying silent
-const mlResult = (why) => { try { globalThis.__ssMl = { why: why || '' }; } catch { /* ignore */ } return !why; };
+const mlResult = (why) => { mlFailAt = why ? Date.now() : 0; try { globalThis.__ssMl = { why: why || '' }; } catch { /* ignore */ } return !why; };
 export async function refreshMlForecast(userId, { force = false } = {}) {
   if (!aiConfigured()) return mlResult('no AI service address saved (Fresh page, AI service address)');
-  if (mlRunning) return false;
-  const stamp = `${userId}:${new Date().toLocaleDateString('en-CA')}`;
-  try { if (!force && localStorage.getItem(ML_KEY) === stamp) return false; } catch { /* private mode */ }
+  if (mlRunning || (!force && Date.now() - mlFailAt < 12e4)) return false;
+  const day = new Date().toLocaleDateString('en-CA'), stamp = `${userId}:${day}`;
+  if (!force && mlDone === stamp) return false;
   mlRunning = true;
   try {
+    // trust the database, not a flag in the browser: skip only when today's predictions are really stored
+    if (!force) {
+      const c = await supabase.from('demand_predictions').select('product_id', { count: 'exact', head: true }).eq('origin', day);
+      if (!c.error && c.count > 0) { mlDone = stamp; return false; }
+    }
     const h = await supabase.rpc('forecast_history');
     if (h.error) return mlResult('forecast_history: ' + h.error.message);
     if (!h.data || !(h.data.products || []).length) return mlResult('no usage history yet');
@@ -78,7 +84,7 @@ export async function refreshMlForecast(userId, { force = false } = {}) {
     const s = await supabase.rpc('save_demand_predictions', { p: { model_version: fc.model_version, predictions: fc.predictions } });
     if (s.error) return mlResult('save_demand_predictions: ' + s.error.message);
     await supabase.rpc('generate_forecasts', { p_force: true });
-    try { localStorage.setItem(ML_KEY, stamp); } catch { /* ignore */ }
+    mlDone = stamp;
     try { window.dispatchEvent(new Event('ss-ml-forecast')); } catch { /* not in a browser */ }
     return mlResult('');
   } catch (e) {
