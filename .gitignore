@@ -21,3 +21,7 @@ ai/data/
 ai/service/.venv/
 ai/service/models/*.onnx
 __pycache__/
+
+# demand forecast: generated sample data
+ai/training/forecast/synthetic_usage.csv
+ai/training/forecast/real_usage.csv

@@ -1,0 +1,73 @@
+{
+  "model_version": "catboost-v1",
+  "features": [
+    "fruit",
+    "unit",
+    "shelf_life",
+    "n_days",
+    "m7",
+    "m14",
+    "last1",
+    "last3",
+    "trend",
+    "cv",
+    "zero_frac",
+    "dow_ratio",
+    "dow_n",
+    "log_base",
+    "h",
+    "dow",
+    "weekend",
+    "dom",
+    "payday",
+    "month",
+    "fest",
+    "days_to_fest",
+    "days_after_fest"
+  ],
+  "cat_features": [
+    "fruit",
+    "unit",
+    "fest"
+  ],
+  "horizon": 30,
+  "trained_at": "2026-12-10T15:41:33+00:00",
+  "best_iteration": 1312,
+  "rows_train": 386640,
+  "synthetic_stalls": 30,
+  "real_series": 0,
+  "test_wape_pct": {
+    "catboost": {
+      "all": 38.0,
+      "d1_7": 37.6,
+      "d8_14": 37.9,
+      "d15_30": 38.2,
+      "week_total": 16.7,
+      "festival": 38.7
+    },
+    "stat-v1 (current app)": {
+      "all": 40.1,
+      "d1_7": 39.4,
+      "d8_14": 40.0,
+      "d15_30": 40.5,
+      "week_total": 18.5,
+      "festival": 41.9
+    },
+    "last 7-day average": {
+      "all": 41.8,
+      "d1_7": 41.1,
+      "d8_14": 41.9,
+      "d15_30": 42.1,
+      "week_total": 20.7,
+      "festival": 43.2
+    },
+    "xgboost": {
+      "all": 38.1,
+      "d1_7": 37.7,
+      "d8_14": 38.0,
+      "d15_30": 38.3,
+      "week_total": 16.6,
+      "festival": 38.9
+    }
+  }
+}

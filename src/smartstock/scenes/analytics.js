@@ -32,10 +32,14 @@ export default function analyticsScene(api) {
    const F=dowF(vals),l7=vals.slice(-7),avg=sum(l7)/l7.length,prev=vals.slice(-14,-7),slope=prev.length?(avg-sum(prev)/prev.length)/Math.max(avg,1e-9):0;
    return Array.from({length:7},(_,i)=>Math.round(avg*F[dayOf(i+1)]*(1+clamp(slope,-.08,.08)*(i+1)/7)*100)/100);
   }
+  /* CatBoost's next 7 days (from tomorrow) when the AI service has predicted for today; null = use the maths above */
+  const mlWeek=p=>{const m=p&&p.ml,t=S.daily&&S.daily.today;if(!m||!t||m.origin!==t)return null;
+   const r=[];for(let i=1;i<=7;i++){const d=new Date(t+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);const v=m.byDay[d.toISOString().slice(0,10)];if(v==null)return null;r.push(v)}return r};
+  const mlUse=cat=>{if(cat)return mlWeek(P.find(p=>p.id===cat));const w=P.map(mlWeek);return P.length&&w.every(Boolean)?w[0].map((_,i)=>sum(w.map(x=>x[i]))):null};
   const lab=(i,n)=>i===n-1?L('Today','Hari ini'):i>=n?dateStr(i-(n-1)):dateStr(i-(n-1));
 
   function mainChart(m,n,cat){
-   const cur=seriesFor(m,n,cat),prv=S.an.cmp?seriesFor(m,n,cat,true):null,fc=S.an.fc?forecast(cur):[];
+   const cur=seriesFor(m,n,cat),prv=S.an.cmp?seriesFor(m,n,cat,true):null,fc=S.an.fc?(m==='usage'&&mlUse(cat))||forecast(cur):[];
    const total=n+fc.length,W=720,H=280,pl=46,pr=14,pt=14,pb=30,cw=W-pl-pr,ph=H-pt-pb;
    const all=[...cur,...(prv||[]),...fc.map(v=>v*1.1)],mx=Math.max(...all,.01)*1.12,mn=0;
    const X=i=>pl+i*cw/(total-1),Y=v=>pt+(1-(v-mn)/(mx-mn))*ph;
@@ -110,7 +114,7 @@ export default function analyticsScene(api) {
    const u=seriesFor('usage',n,p.id),obs=u.length,tot=sum(u),used=u.filter(v=>v>0).length,avg=tot/obs;
    let pk=0;u.forEach((v,i)=>{if(v>u[pk])pk=i});
    const half=Math.floor(obs/2),t1=sum(u.slice(0,half))/Math.max(half,1),t2=sum(u.slice(half))/Math.max(obs-half,1),trend=chg(t2,t1);
-   const fs=sum(forecast(u)),lead=leadOf(p.sup),need=Math.max(0,Math.ceil(fs/7*(lead+7)-p.qty));
+   const ml=mlWeek(p),fs=sum(ml||forecast(u)),lead=leadOf(p.sup),need=Math.max(0,Math.ceil(fs/7*(lead+7)-p.qty));
    const bars=u.slice(-30),bm=Math.max(...bars,.01),bw=300/bars.length,bp=bars.lastIndexOf(Math.max(...bars));
    const svg=`<svg class="an-fbars" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="${L('Daily usage','Penggunaan harian')}">${bars.map((v,i)=>`<rect x="${(i*bw+bw*.14).toFixed(1)}" y="${(62-v/bm*58).toFixed(1)}" width="${(bw*.72).toFixed(1)}" height="${Math.max(v/bm*58,1).toFixed(1)}" rx="2" fill="var(--accent)" opacity="${i===bp?1:.45}"/>`).join('')}</svg>`;
    const tile=(k,v)=>`<div class="an-ft"><span>${k}</span><b>${v}</b></div>`;
@@ -118,7 +122,7 @@ export default function analyticsScene(api) {
    return `<div class="w an-full an-focus"><div class="an-fh"><span class="cap">${esc(pn(p))} · ${L('last','')} ${n} ${L('days','hari')}</span><button class="tbtn" data-an-cat="${p.id}" aria-pressed="true">${L('Show all items','Semua item')} ${ic('x',13)}</button></div>
     ${svg}
     <div class="an-fts">${tile(L('Average a day','Purata sehari'),`${fq(avg)} ${U(p.unit)}`)}${tile(L('Busiest day','Hari tersibuk'),`${fq(u[pk])} ${U(p.unit)} · ${dateStr(pk-(obs-1))}`)}${tile(L('Used on','Digunakan pada'),`${used} ${L('of','daripada')} ${obs} ${L('days','hari')}`)}${tile(L('Trend','Trend'),`${trend>=0?'+':''}${trend}%`)}</div>
-    <div class="an-fo"><div><b>${need>0?L(`Order about ${need} ${U(p.unit)}`,`Order kira-kira ${need} ${U(p.unit)}`):L('No order needed now','Tiada order diperlukan sekarang')}</b><span>${L(`Forecast: about ${fq(fs)} ${U(p.unit)} this week. ${p.sup} takes ${lead} day${lead>1?'s':''} to deliver and you have ${fq(p.qty)} ${U(p.unit)}. An estimate from recent use.`,`Ramalan: kira-kira ${fq(fs)} ${U(p.unit)} minggu ini. ${p.sup} ambil ${lead} hari untuk hantar dan anda ada ${fq(p.qty)} ${U(p.unit)}. Anggaran daripada penggunaan terkini.`)}</span></div>${need>0?`<button class="btn" data-say="${esc(say)}">${L('Order now','Order sekarang')}</button>`:''}</div></div>`;
+    <div class="an-fo"><div><b>${need>0?L(`Order about ${need} ${U(p.unit)}`,`Order kira-kira ${need} ${U(p.unit)}`):L('No order needed now','Tiada order diperlukan sekarang')}</b><span>${L(`Forecast: about ${fq(fs)} ${U(p.unit)} this week. ${p.sup} takes ${lead} day${lead>1?'s':''} to deliver and you have ${fq(p.qty)} ${U(p.unit)}. An estimate from ${ml?'the CatBoost model (trained on simulated data)':'recent use'}.`,`Ramalan: kira-kira ${fq(fs)} ${U(p.unit)} minggu ini. ${p.sup} ambil ${lead} hari untuk hantar dan anda ada ${fq(p.qty)} ${U(p.unit)}. Anggaran daripada ${ml?'model CatBoost (dilatih dengan data simulasi)':'penggunaan terkini'}.`)}</span></div>${need>0?`<button class="btn" data-say="${esc(say)}">${L('Order now','Order sekarang')}</button>`:''}</div></div>`;
   }
 
   function insights(m,n,cat,cur,prv){
@@ -152,7 +156,7 @@ export default function analyticsScene(api) {
       ${sel?`<button class="tbtn" data-an-cat="${sel.id}" aria-pressed="true">${pn(sel)} ${ic('x',13)}</button>`:''}</div>
      <div class="an-read" id="an-read" aria-live="polite"><b>${fmt(m,cur[n-1])}</b><span>${L('Today','Hari ini')} · ${pct>=0?'+':''}${pct}% ${L(`vs previous ${n} days`,`vs ${n} hari sebelum`)}</span><span class="pill ${tone(pct)}">${L('Total','Jumlah')} ${fmt(m,cs)}</span></div>
      ${mainChart(m,n,cat)}
-     <div class="legend"><span><i style="background:var(--accent)"></i>${L('Actual','Sebenar')}</span>${A.cmp?`<span><i style="background:var(--ink-2);opacity:.6"></i>${L('Previous period','Tempoh sebelum')}</span>`:''}${A.fc?`<span><i style="background:var(--accent);opacity:.35"></i>${L('Forecast, an estimate','Ramalan, anggaran')}</span>`:''}</div></div>
+     <div class="legend"><span><i style="background:var(--accent)"></i>${L('Actual','Sebenar')}</span>${A.cmp?`<span><i style="background:var(--ink-2);opacity:.6"></i>${L('Previous period','Tempoh sebelum')}</span>`:''}${A.fc?`<span><i style="background:var(--accent);opacity:.35"></i>${A.metric==='usage'&&mlUse(A.cat)?L('AI forecast (CatBoost), an estimate','Ramalan AI (CatBoost), anggaran'):L('Forecast, an estimate','Ramalan, anggaran')}</span>`:''}</div></div>
     <div class="w an-half"><span class="cap">${L('Where the money goes','Ke mana wang pergi')}</span>${donut(cat)}<span class="say" style="margin:0">${L('Tap a slice or name to focus the chart on one product.','Ketik kepingan atau nama untuk fokus carta pada satu produk.')}</span></div>
     <div class="w an-half"><span class="cap">${L('Most used','Paling banyak digunakan')}</span>${ranking(cat,n)}</div>
     <div class="w an-half"><span class="cap">${L('Stock runway','Landasan stok')} <span class="pill">${L('estimate','anggaran')}</span></span>${runway()}</div>
