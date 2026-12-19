@@ -3,7 +3,7 @@ import scene from '../scenes/analytics.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const days=(t,vals)=>Object.fromEntries(vals.map((v,i)=>{const d=new Date(t+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return [d.toISOString().slice(0,10),v]}));
 function render(ml,cat){
-  const S={an:{metric:'usage',range:30,cmp:false,fc:true,cat},daily:{today:'2026-12-20',rows:[]},vendors:[{name:'V',lead:2}],use:{'1':3},waste:[{n:'Epal',amt:1}],moves:[],log:[]};
+  const S={live:true,an:{metric:'usage',range:30,cmp:false,fc:true,cat},daily:{today:'2026-12-20',rows:[]},vendors:[{name:'V',lead:2}],use:{'1':3},waste:[{n:'Epal',amt:1}],moves:[],log:[]};
   const P=[{id:'1',name:'Epal',en:'Apple',unit:'kg',qty:1,sup:'V',ml,cost:5,avg:3,fc:null}];
   const id=x=>x,api={S,L:(en)=>en,P,pn:p=>p.en,rm0:id,fq:id,U:id,esc:id,ic:()=>'',sh:()=>'',dateStr:()=>'d',costToday:()=>0,costAvg:()=>0,stockValue:()=>0,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),eta:()=>'',runDays:()=>9,aiTag:()=>'',series:()=>Array(30).fill(3)};
   return scene(api).analytics();
@@ -16,9 +16,10 @@ ok(!/CatBoost/.test(render(null,'1')),'no predictions: falls back to the maths, 
 ok(!/CatBoost/.test(render({origin:'2026-12-19',byDay:week},'1')),'predictions from yesterday are ignored');
 ok(!/CatBoost/.test(render({origin:'2026-12-20',byDay:days('2026-12-20',[3,9,9])},'1')),'fewer than 7 days of predictions: falls back');
 ok(/CatBoost/.test(render({origin:'2026-12-20',byDay:week},null)),'all items: sum of every item\'s predictions is used');
-// the reason is shown only after the app tried, and only while the AI forecast is off
+// the reason is shown while the AI forecast is off for a signed-in shop, even if no try was made this load
 globalThis.__ssMl={why:'AI service: cannot reach it'};
-ok(/AI forecast is off: AI service: cannot reach it/.test(render(null,null)),'off after a failed try: the page says why');
-ok(!/AI forecast is off/.test(render({origin:'2026-12-20',byDay:week},null)),'on: no "off" note');
+ok(/AI forecast is off: AI service: cannot reach it/.test(render(null,null)),'failed try: the page says why');
 delete globalThis.__ssMl;
-ok(!/AI forecast is off/.test(render(null,null)),'never tried (demo account): no note');
+ok(/AI forecast is off: no predictions could be read/.test(render(null,null)),'no try this load and nothing readable: says so');
+ok(/predictions are not for today yet/.test(render({origin:'2026-12-19',byDay:week},null)),'old predictions: says not for today');
+ok(!/AI forecast is off/.test(render({origin:'2026-12-20',byDay:week},null)),'on: no "off" note');
