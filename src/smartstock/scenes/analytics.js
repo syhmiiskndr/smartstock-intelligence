@@ -37,7 +37,7 @@ export default function analyticsScene(api) {
    const r=[];for(let i=1;i<=7;i++){const d=new Date(t+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);const v=m.byDay[d.toISOString().slice(0,10)];if(v==null)return null;r.push(v)}return r};
   const mlUse=cat=>{if(cat)return mlWeek(P.find(p=>p.id===cat));const w=P.map(mlWeek);return P.length&&w.every(Boolean)?w[0].map((_,i)=>sum(w.map(x=>x[i]))):null};
   /* why the AI forecast is not showing (only after the app tried to get it) */
-  const mlWhy=()=>{const r=globalThis.__ssMl;if(!r)return '';return P.some(p=>p.ml)&&!r.why?L('predictions are not for today yet','ramalan belum untuk hari ini'):r.why};
+  const mlWhy=()=>{if(!S.live)return '';const r=globalThis.__ssMl;if(r&&r.why)return r.why;return P.some(p=>p.ml)?L('predictions are not for today yet','ramalan belum untuk hari ini'):L('no predictions could be read for your shop (not generated yet, or the table is not readable)','tiada ramalan boleh dibaca untuk kedai anda (belum dijana, atau jadual tak boleh dibaca)')};
   const lab=(i,n)=>i===n-1?L('Today','Hari ini'):i>=n?dateStr(i-(n-1)):dateStr(i-(n-1));
 
   function mainChart(m,n,cat){
