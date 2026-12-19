@@ -19,14 +19,14 @@ export default function watchScene(api) {
     const roles = `<div class="lw-seg" role="group" aria-label="${L('This device is', 'Peranti ini ialah')}">
       <button type="button" class="chip" aria-pressed="${cam}" data-lw-role="cam">${L('Camera', 'Kamera')}</button>
       <button type="button" class="chip" aria-pressed="${!cam}" data-lw-role="view">${L('Viewer', 'Penonton')}</button></div>`;
-    const err = W.err || D.err ? `<p class="sc-warn" style="margin-top:10px">${esc(W.err || D.err)}</p>` : '';
+    const err = W.err || D.err ? `<p class="sc-warn">${esc(W.err || D.err)}</p>` : '';
     const title = sh(L('Live Watch', 'Pantau Langsung'), L('shelf camera', 'kamera rak'));
 
     if (!cam) { // phone: shelf first
       return `${title}<div class="lw lw-viewer">${roles}
         <div id="lw-tiles">${tilesHtml(W.rs, L)}</div>${box}
         <div id="lw-last">${lastHtml(W.rs, L)}</div>
-        <div class="row" style="margin-top:12px"><button class="btn primary big" data-lw-${on ? 'off' : 'view'}="1">${on ? btn('x', L('Disconnect', 'Putus')) : btn('eye', L('Watch', 'Tonton'))}</button></div>${err}</div>`;
+        <div class="row lw-ctl"><button class="btn primary big" data-lw-${on ? 'off' : 'view'}="1">${on ? btn('x', L('Disconnect', 'Putus')) : btn('eye', L('Watch', 'Tonton'))}</button></div>${err}</div>`;
     }
     const devs = on && W.devs.length > 1
       ? `<div class="row cam-links">${W.devs.map((d) => `<button type="button" class="chip" aria-pressed="${d.id === W.id}" data-lw-dev="${esc(d.id)}">${esc(d.name)}</button>`).join('')}</div>` : '';
@@ -34,7 +34,7 @@ export default function watchScene(api) {
       ? `<button class="btn ${D.on ? '' : 'primary '}big" data-lw-det="1" aria-pressed="${D.on}" ${D.loading ? 'disabled' : ''}>${D.loading ? btn('clock', L('Loading model…', 'Memuat model…')) : D.on ? btn('stop', L('Stop detecting', 'Henti pengesanan')) : btn('eye', L('Detect fruit', 'Kesan buah'))}</button><button class="btn big" data-lw-off="1">${btn('x', L('Stop camera', 'Henti kamera'))}</button>`
       : `<button class="btn primary big" data-lw-on="1">${btn('play', L('Start camera', 'Mula kamera'))}</button>`;
     return `${title}<div class="lw lw-cam">${roles}${box}
-      <div class="row" style="margin-top:12px">${ctl}</div>${devs}
+      <div class="row lw-ctl">${ctl}</div>${devs}
       ${on ? `<details class="lw-act"><summary>${L('Activity', 'Aktiviti')}</summary><div id="lw-log">${logHtml(D, L)}</div></details>` : ''}
       ${err}
       <p class="demo-note">${L('Counts apples and oranges only, over the whole camera picture. Alerts show here and on the viewer while detection is running; no push notification yet.', 'Hanya epal dan oren dikira, pada seluruh gambar kamera. Amaran dipaparkan di sini dan pada penonton semasa pengesanan berjalan; belum ada push notification.')}</p></div>`;
