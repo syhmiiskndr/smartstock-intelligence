@@ -16,7 +16,7 @@ const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
-import { makeShelf, logHtml, SHELF } from './shelf';
+import { makeShelf, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, SHELF } from './shelf';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
 export function mountVoiceApp(host, opts = {}) {
@@ -87,7 +87,7 @@ export function mountVoiceApp(host, opts = {}) {
   const S={
    role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
-   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:'coco',shelf:makeShelf(),log:[]},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
+   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),log:[]},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
   };
   S.notes=[];S.range=7;S.orders=[];S.user=null;S.drawer=null;S.live=false;S.me=null;S.team=null;S.vendors=null;S.expired=null;
   S.rules={lowAlert:true,expAlert:true,anomaly:true,confirm:true,limit:15,adminFinance:false,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3};
@@ -877,21 +877,34 @@ export function mountVoiceApp(host, opts = {}) {
    if(v&&F.stream&&v.srcObject!==F.stream){v.srcObject=F.stream;v.play().catch(()=>{})}
   }
   /* Live Watch camera: opens a webcam only. The detector and alerts are added later. */
-  function stopWatch(){const W=S.watch;stopDetect();if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}if(W.link){W.link.close();W.link=null}W.remote=null}
+  function stopWatch(){const W=S.watch;stopDetect();if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}if(W.link){W.link.close();W.link=null}clearInterval(W.tick);W.tick=null;W.rs=null;W.remote=null}
   function attachWatch(){const W=S.watch,v=stage.querySelector('#lw-cam'),s=W.stream||W.remote;if(v&&s&&v.srcObject!==s){v.srcObject=s;v.play().catch(()=>{})}}
   /* object detection on the camera picture (laptop only); the model is COCO by default, or our fruit model when picked */
   function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset()}
   function onDet(t){
    const D=S.watch.det;
    if(t.err){stopDetect();D.err=t.err;return refresh()}
-   const st=stage.querySelector('#lw-stat'),ct=stage.querySelector('#lw-counts');
-   if(st)st.textContent=`${D.d.backend} · ${t.fps.toFixed(1)} fps · ${Math.round(t.ms)} ms`;
-   const c0=countBy(t.boxes);for(const e of D.shelf.feed(c0))D.log.unshift({...e,at:new Date()});D.log.length=Math.min(D.log.length,8);
-   const lg=stage.querySelector('#lw-log');if(lg)lg.innerHTML=logHtml(D,L,esc);
-   if(ct){const c=c0,k=Object.keys(c).sort((a,b)=>(FRUIT.has(b)-FRUIT.has(a))||c[b]-c[a]);ct.innerHTML=k.length?k.map(n=>`<span class="chip" aria-pressed="${FRUIT.has(n)}">${n} ×${c[n]}</span>`).join(''):`<span class="demo-note">${L('Nothing detected.','Tiada dikesan.')}</span>`}
+   const st=stage.querySelector('#lw-stat');
+   if(st)st.textContent=`${D.d.backend} · ${t.fps.toFixed(1)} fps`;
+   for(const e of D.shelf.feed(countBy(t.boxes)))D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);
+   const lg=stage.querySelector('#lw-log'),ct=stage.querySelector('#lw-counts'),bn=stage.querySelector('#lw-banner');
+   if(lg)lg.innerHTML=logHtml(D,L);
+   if(ct)ct.innerHTML=countsHtml(D.shelf.steady,L);
+   if(bn)bn.innerHTML=bannerHtml(alertNow(D.log,10000,Date.now()),L);
+   sendShelf();
   }
-  /* pick the model; if detection is running it restarts with the new one */
-  function pickModel(m){const D=S.watch.det,was=D.on;stopDetect();if(D.d){D.d.release().catch(()=>{});D.d=null}D.model=m;D.err='';return was?toggleDetect():refresh()}
+  /* tell the viewers (phone) what the shelf looks like: when it changes, and every 4 s so a viewer that joins late catches up */
+  function sendShelf(){
+   const W=S.watch,D=W.det;if(!W.link||!W.link.shelf)return;
+   const p={steady:D.shelf.steady,log:D.log,now:Date.now()},j=JSON.stringify([p.steady,p.log]);
+   if(j===W.sent.j&&p.now-W.sent.t<4000)return;
+   W.sent={j,t:p.now};W.link.shelf(p);
+  }
+  /* phone: repaint the tiles when the camera sends something, and every 3 s so an old alert clears and a silent camera shows as waiting */
+  function paintView(){
+   const W=S.watch,a=stage.querySelector('#lw-tiles'),b=stage.querySelector('#lw-last');
+   if(a)a.innerHTML=tilesHtml(W.rs,L);if(b)b.innerHTML=lastHtml(W.rs,L);
+  }
   async function toggleDetect(){
    const D=S.watch.det;
    if(D.on){stopDetect();return refresh()}
@@ -903,7 +916,7 @@ export function mountVoiceApp(host, opts = {}) {
   /* a phone (or any screen) that shows the camera of another device */
   function viewWatch(){
    const W=S.watch;stopWatch();W.err='';
-   try{W.link=viewerSide(DB.watchChannel(),s=>{W.remote=s;refresh()})}catch(e){W.err=String(e&&e.message||e)}
+   try{W.link=viewerSide(DB.watchChannel(),s=>{W.remote=s;refresh()},undefined,p=>{W.rs={...p,got:Date.now()};paintView()});W.tick=setInterval(paintView,3000)}catch(e){W.err=String(e&&e.message||e)}
    refresh();
   }
   async function startWatch(id){
@@ -1003,7 +1016,6 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-upload]')){stopCam();return photoInput.click()}
    if(b=t.closest('#stage [data-cam-off]')){stopCam();return refresh()}
    if(b=t.closest('#stage [data-lw-role]')){stopWatch();S.watch.err='';S.watch.role=b.dataset.lwRole;return refresh()}
-   if(b=t.closest('#stage [data-lw-model]'))return pickModel(b.dataset.lwModel);
    if(b=t.closest('#stage [data-lw-det]'))return toggleDetect();
    if(b=t.closest('#stage [data-lw-view]'))return viewWatch();
    if(b=t.closest('#stage [data-lw-on]'))return startWatch(S.watch.id);

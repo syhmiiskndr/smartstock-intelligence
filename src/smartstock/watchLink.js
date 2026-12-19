@@ -3,7 +3,7 @@
 // shortcut: one camera per company and a public broadcast channel named by the company id; use a private channel with RLS and one channel per camera before real customers.
 // shortcut: STUN only. A phone on mobile data can fail to connect; add a TURN server when that happens.
 export const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const EVENTS = ['hello', 'want', 'offer', 'answer', 'ice', 'bye'];
+const EVENTS = ['hello', 'want', 'offer', 'answer', 'ice', 'bye', 'shelf'];
 
 // Wraps a Supabase Realtime broadcast channel as { ready, on(event, fn), send(event, payload), close() }.
 export function realtimeChannel(supabase, name) {
@@ -40,17 +40,20 @@ export function cameraSide(chan, getStream, PC = RTCPeerConnection) {
   chan.on('want', ({ from }) => offerTo(from));
   chan.on('answer', async ({ from, n: num, sdp }) => { const pc = peers.get(from); if (pc && pc.n === num) { await pc.setRemoteDescription(sdp); await flushIce(pc); } });
   chan.on('ice', ({ to, from, cand }) => to === 'camera' && addIce(peers.get(from), cand));
-  chan.ready.then(() => chan.send('hello', {}));
-  return { close() { try { chan.send('bye', {}); } catch { /* channel already gone */ } [...peers.keys()].forEach(drop); chan.close(); } };
+  let up = false;
+  chan.ready.then(() => { up = true; chan.send('hello', {}); });
+  // shelf = the camera's steady counts and latest alerts; viewers show them (same public channel, so same shortcut as above)
+  return { shelf(state) { if (up) chan.send('shelf', state); }, close() { try { chan.send('bye', {}); } catch { /* channel already gone */ } [...peers.keys()].forEach(drop); chan.close(); } };
 }
 
-export function viewerSide(chan, onStream, PC = RTCPeerConnection) {
+export function viewerSide(chan, onStream, PC = RTCPeerConnection, onShelf = null) {
   const me = `v${Math.random().toString(36).slice(2, 8)}`;
   let pc = null;
   const reset = () => { if (pc) pc.close(); pc = null; onStream(null); };
   const want = () => chan.send('want', { from: me });
   chan.on('hello', want);
   chan.on('bye', reset);
+  chan.on('shelf', (s) => onShelf && onShelf(s));
   chan.on('ice', ({ to, cand }) => to === me && addIce(pc, cand));
   chan.on('offer', async ({ to, n, sdp }) => {
     if (to !== me) return;
