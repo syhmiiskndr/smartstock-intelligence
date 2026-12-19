@@ -23,3 +23,19 @@ const lb=letterbox(640,640,640,true),n=1,out=new Float32Array(6*n);
 out[0]=320;out[1]=320;out[2]=100;out[3]=100;out[4]=0.9;out[5]=0.5;  // class 0 "cup" scores higher than class 1 "orange"
 const names=['cup','orange'];
 ok(decode(out,[1,6,n],lb,{names})[0].name==='cup'&&decode(out,[1,6,n],lb,{names,only:new Set(['orange'])})[0].name==='orange','only ignores other classes, even stronger ones');
+// phone tiles and camera overlay helpers
+import { tilesHtml, alertNow, countsHtml, bannerHtml, lastHtml } from '../shelf.js';
+const L=(en)=>en;
+const log=[{type:'took',name:'apple',n:1,at:1000},{type:'added',name:'apple',n:2,at:500}];
+ok(alertNow(log,10000,5000)&&alertNow(log,10000,5000).type==='took','alertNow finds a recent alert');
+ok(alertNow(log,10000,20000)===null&&alertNow([log[1]],10000,600)===null,'an old alert, or only "added", is not an alert');
+const rs={steady:{apple:1,orange:2},log,now:5000,got:100000};
+let h=tilesHtml(rs,L,100500);
+ok(h.includes('<b>1</b><span>Apples</span>')&&h.includes('<b>2</b><span>Oranges</span>')&&h.includes('bad'),'phone tiles show counts and a fresh alert');
+ok(tilesHtml({...rs,now:40000},L,100500).includes('good'),'when the camera reports 30+ s after the alert, the status is all good again');
+ok(tilesHtml(rs,L,100000+16000).includes('wait'),'no message for 15 s shows "no data"');
+ok(tilesHtml(null,L).includes('wait'),'before anything arrives it shows "no data"');
+const evil=tilesHtml({steady:{apple:'<img>'},log:[{type:'took',name:'<script>',n:'x',at:1}],now:1,got:1},L,2);
+ok(!evil.includes('<script>')&&!evil.includes('<img>'),'text from the network is escaped');
+ok(countsHtml({apple:2,orange:1},L).includes('Apples 2')&&bannerHtml(null,L)===''&&bannerHtml(log[0],L).includes('Someone took 1 apple'),'overlay counts and banner');
+ok(lastHtml(null,L)===''&&lastHtml(rs,L).includes('Someone took 1 apple'),'last event line');

@@ -34,3 +34,10 @@ camChan.send('bye',{});await tick();
 ok(got.at(-1)===null,'when the camera stops, the viewer clears the picture');
 view.close();cam.close();
 ok(vpc.closed,'closing the viewer closes its connection');
+// the camera's shelf state reaches the viewer
+const [c2,v2]=pair();const seen=[];
+const cam2=cameraSide(c2,()=>stream,FakePC);viewerSide(v2,()=>{},FakePC,(s)=>seen.push(s));
+cam2.shelf({steady:{apple:1}});await tick();
+ok(seen.length===0,'nothing is sent before the channel is ready');
+await tick();cam2.shelf({steady:{apple:2},now:1});await tick();
+ok(seen.length===1&&seen[0].steady.apple===2,'the viewer receives the camera shelf state');
