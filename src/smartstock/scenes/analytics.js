@@ -131,11 +131,11 @@ export default function analyticsScene(api) {
    const out=[],cs=sum(cur),ps=sum(prv),pct=chg(cs,ps),bm=base[m];
    const dr=P.map(p=>({p,x:((S.use[p.id]||0)-p.avg)*p.cost})).sort((a,b)=>b.x-a.x)[0];
    const good=bm.good==='down'?pct<=0:bm.good==='up'?pct>=0:null;
-   out.push({t:good===false?'warn':'ok',h:L(`${L(bm.en,bm.ms)} is ${Math.abs(pct)}% ${pct>=0?'higher':'lower'} than the previous ${n} days`,`${bm.ms} ${Math.abs(pct)}% ${pct>=0?'lebih tinggi':'lebih rendah'} berbanding ${n} hari sebelum ini`),d:`${fmt(m,cs)} ${L('vs','berbanding')} ${fmt(m,ps)}.`+(m==='cost'&&dr.x>0?' '+L(`${pn(dr.p)} is the biggest driver today (+${rm0(dr.x)} over normal).`,`${pn(dr.p)} pemacu terbesar hari ini (+${rm0(dr.x)} melebihi biasa).`):'')});
+   out.push({t:good===false?'warn':'ok',h:L(`${L(bm.en,bm.ms)} is ${Math.abs(pct)}% ${pct>=0?'higher':'lower'} than the previous ${n} days`,`${bm.ms} ${Math.abs(pct)}% ${pct>=0?'lebih tinggi':'lebih rendah'} berbanding ${n} hari sebelum ini`),d:`${fmt(m,cs)} ${L('vs','berbanding')} ${fmt(m,ps)}.`+(m==='cost'&&dr&&dr.x>0?' '+L(`${pn(dr.p)} is the biggest driver today (+${rm0(dr.x)} over normal).`,`${pn(dr.p)} pemacu terbesar hari ini (+${rm0(dr.x)} melebihi biasa).`):'')});
    const risk=P.map(p=>({p,d:runDays(p),lead:leadOf(p.sup)})).filter(x=>x.d<x.lead).sort((a,b)=>a.d-b.d)[0];
    if(risk)out.push({t:'bad',h:L(`${pn(risk.p)} will run out before ${risk.p.sup} can deliver`,`${pn(risk.p)} akan habis sebelum ${risk.p.sup} sempat hantar`),d:L(`${risk.d.toFixed(1)} days of stock, delivery takes ${risk.lead}. Order now.`,`Stok ${risk.d.toFixed(1)} hari, penghantaran ${risk.lead} hari. Order sekarang.`),say:L(`Order ${P.length?20:0} kg ${risk.p.en.toLowerCase()}`,`Order 20 kilo ${risk.p.name.toLowerCase()}`)});
    const w=sum(S.waste.map(x=>x.amt)),tw=S.waste[0];
-   out.push({t:'warn',h:L(`${rm0(w)} lost to waste this week`,`${rm0(w)} hilang kepada sisa minggu ini`),d:L(`${tw.n} is the largest item (${rm0(tw.amt)}). Earlier ordering of perishables would cut this.`,`${tw.n} paling besar (${rm0(tw.amt)}). Order barang cepat rosak lebih awal boleh kurangkan ini.`)});
+   if(tw)out.push({t:'warn',h:L(`${rm0(w)} lost to waste this week`,`${rm0(w)} hilang kepada sisa minggu ini`),d:L(`${tw.n} is the largest item (${rm0(tw.amt)}). Earlier ordering of perishables would cut this.`,`${tw.n} paling besar (${rm0(tw.amt)}). Order barang cepat rosak lebih awal boleh kurangkan ini.`)});
    return `<div class="nl">${out.map(o=>`<div><i class="${o.t==='ok'?'':o.t}"></i><span><b>${o.h}</b>${o.d}${o.say?`<br><button class="btn" style="margin-top:8px" data-say="${esc(o.say)}">${L('Order now','Order sekarang')}</button>`:''}</span></div>`).join('')}</div>`;
   }
 

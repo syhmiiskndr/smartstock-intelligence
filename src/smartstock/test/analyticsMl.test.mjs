@@ -23,3 +23,9 @@ delete globalThis.__ssMl;
 ok(/AI forecast is off: no predictions could be read/.test(render(null,null)),'no try this load and nothing readable: says so');
 ok(/predictions are not for today yet/.test(render({origin:'2026-12-19',byDay:week},null)),'old predictions: says not for today');
 ok(!/AI forecast is off/.test(render({origin:'2026-12-20',byDay:week},null)),'on: no "off" note');
+// no items at all (for example right after "Reset demo data") must not crash the page
+function renderEmpty(){const S={live:true,an:{metric:'cost',range:30,cmp:false,fc:true,cat:null},daily:{today:'2026-12-20',rows:[]},vendors:[],use:{},waste:[],moves:[],log:[]};
+  const id=x=>x,api={S,L:(en)=>en,P:[],pn:p=>p.en,rm0:id,fq:id,U:id,esc:id,ic:()=>'',sh:()=>'',dateStr:()=>'d',costToday:()=>0,costAvg:()=>0,stockValue:()=>0,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),eta:()=>'',runDays:()=>9,aiTag:()=>'',series:()=>Array(30).fill(3)};
+  return scene(api).analytics();}
+let threw=null;try{renderEmpty()}catch(e){threw=e}
+ok(!threw,'no items: Analytics renders instead of crashing'+(threw?' ('+threw.message+')':''));
