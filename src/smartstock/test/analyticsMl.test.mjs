@@ -16,3 +16,9 @@ ok(!/CatBoost/.test(render(null,'1')),'no predictions: falls back to the maths, 
 ok(!/CatBoost/.test(render({origin:'2026-12-19',byDay:week},'1')),'predictions from yesterday are ignored');
 ok(!/CatBoost/.test(render({origin:'2026-12-20',byDay:days('2026-12-20',[3,9,9])},'1')),'fewer than 7 days of predictions: falls back');
 ok(/CatBoost/.test(render({origin:'2026-12-20',byDay:week},null)),'all items: sum of every item\'s predictions is used');
+// the reason is shown only after the app tried, and only while the AI forecast is off
+globalThis.__ssMl={why:'AI service: cannot reach it'};
+ok(/AI forecast is off: AI service: cannot reach it/.test(render(null,null)),'off after a failed try: the page says why');
+ok(!/AI forecast is off/.test(render({origin:'2026-12-20',byDay:week},null)),'on: no "off" note');
+delete globalThis.__ssMl;
+ok(!/AI forecast is off/.test(render(null,null)),'never tried (demo account): no note');

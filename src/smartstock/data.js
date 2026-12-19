@@ -61,24 +61,28 @@ const orThrow = (r) => { if (r.error) throw r.error; return r.data || []; };
  * When new predictions are saved it fires the window event 'ss-ml-forecast' so the screen reloads its numbers. */
 const ML_KEY = 'ss-ml-forecast';
 let mlRunning = false;
+// the last result is kept for Analytics, which explains why the AI forecast is off instead of staying silent
+const mlResult = (why) => { try { globalThis.__ssMl = { why: why || '' }; } catch { /* ignore */ } return !why; };
 export async function refreshMlForecast(userId, { force = false } = {}) {
-  if (!aiConfigured() || mlRunning) return false;
+  if (!aiConfigured()) return mlResult('no AI service address saved (Fresh page, AI service address)');
+  if (mlRunning) return false;
   const stamp = `${userId}:${new Date().toLocaleDateString('en-CA')}`;
   try { if (!force && localStorage.getItem(ML_KEY) === stamp) return false; } catch { /* private mode */ }
   mlRunning = true;
   try {
     const h = await supabase.rpc('forecast_history');
-    if (h.error || !h.data || !(h.data.products || []).length) return false;
+    if (h.error) return mlResult('forecast_history: ' + h.error.message);
+    if (!h.data || !(h.data.products || []).length) return mlResult('no usage history yet');
     const fc = await forecastDemand(h.data);
-    if (!(fc.predictions || []).length) return false;
+    if (!(fc.predictions || []).length) return mlResult('the model returned no predictions (under 7 days of use?)');
     const s = await supabase.rpc('save_demand_predictions', { p: { model_version: fc.model_version, predictions: fc.predictions } });
-    if (s.error) return false;
+    if (s.error) return mlResult('save_demand_predictions: ' + s.error.message);
     await supabase.rpc('generate_forecasts', { p_force: true });
     try { localStorage.setItem(ML_KEY, stamp); } catch { /* ignore */ }
     try { window.dispatchEvent(new Event('ss-ml-forecast')); } catch { /* not in a browser */ }
-    return true;
-  } catch {
-    return false;
+    return mlResult('');
+  } catch (e) {
+    return mlResult('AI service: ' + (e && e.status ? 'HTTP ' + e.status : e && e.name === 'AbortError' ? 'no answer in 20 s (is Render asleep?)' : 'cannot reach it'));
   } finally {
     mlRunning = false;
   }
