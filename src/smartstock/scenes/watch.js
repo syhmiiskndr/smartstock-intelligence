@@ -1,6 +1,8 @@
 /* Scene "watch" – Live Watch. The laptop with the webcam is the camera; a phone or any other screen can watch it.
    Nothing is detected yet: the detector, shelf zone and the two alerts are the next steps.
    The camera and the link between screens are handled by the engine (startWatch, viewWatch). */
+import { logHtml } from '../shelf';
+
 export default function watchScene(api) {
   const { S, L, sh, esc } = api;
 
@@ -26,7 +28,7 @@ export default function watchScene(api) {
       <div class="lw-view ${live ? 'on' : ''}">${view}${live ? `<span class="sc-chip"><i class="lw-dot"></i>${L('Live', 'Langsung')}</span>` : ''}</div>
       ${pick}
       <div class="row" style="margin-top:12px"><button class="btn primary big" ${btn}>${label}</button>${det}</div>
-      ${cam && W.det.on ? '<p class="demo-note" id="lw-stat" style="margin:10px 2px 0"></p><div class="row cam-links" id="lw-counts"></div>' : ''}
+      ${cam && W.det.on ? '<p class="demo-note" id="lw-stat" style="margin:10px 2px 0"></p><div class="row cam-links" id="lw-counts"></div><div id="lw-log">' + logHtml(W.det, L, esc) + '</div>' : ''}
       ${devs}${W.err || W.det.err ? `<p class="sc-warn" style="margin-top:10px">${esc(W.err || W.det.err)}</p>` : ''}
     </div><div>
       <h2 class="h2" style="margin-top:0">${L('Alerts', 'Amaran')}</h2>
@@ -34,7 +36,7 @@ export default function watchScene(api) {
         ${card(L('Out of stock', 'Stok habis'), L('Tells you when the shelf is empty.', 'Beritahu bila rak kosong.'))}
         ${card(L('Someone took stock', 'Ada orang ambil stok'), L('Tells you when 1 or 2 items leave the shelf.', 'Beritahu bila 1 atau 2 item keluar dari rak.'))}
       </div>
-      <p class="demo-note">${L('Alerts are not switched on yet. Detect objects only shows what the camera sees. General knows 80 everyday objects; Fruit is our own model for apple, banana, grape, orange, pineapple and watermelon, not measured on our webcam yet.', 'Amaran belum aktif. Kesan objek hanya menunjukkan apa yang kamera nampak. Umum kenal 80 objek biasa; Buah ialah model kita sendiri untuk epal, pisang, anggur, oren, nanas dan tembikai, belum diukur pada webcam kita.')}</p>
+      <p class="demo-note">${L('Alerts show here while detection is running (no push to the phone yet). Only apples and oranges are counted, over the whole camera picture. Detect objects shows what the camera sees. General knows 80 everyday objects; Fruit is our own model for apple, banana, grape, orange, pineapple and watermelon, not measured on our webcam yet.', 'Amaran dipaparkan di sini semasa pengesanan berjalan (belum ada push ke telefon). Hanya epal dan oren dikira, pada seluruh gambar kamera. Kesan objek menunjukkan apa yang kamera nampak. Umum kenal 80 objek biasa; Buah ialah model kita sendiri untuk epal, pisang, anggur, oren, nanas dan tembikai, belum diukur pada webcam kita.')}</p>
     </div></div>`;
   }
 

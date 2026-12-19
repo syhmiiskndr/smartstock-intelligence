@@ -30,11 +30,13 @@ function iouOf(a, b) {
 }
 
 // out = the model output, shape [1, 4 + classes, anchors]: box centre x, y, width, height, then one score per class.
-export function decode(out, dims, lb, { conf = 0.35, iou = 0.5, names = NAMES } = {}) {
+// only = optional Set of class names to look for; everything else is ignored (so a cup with a high score cannot hide an orange behind it).
+export function decode(out, dims, lb, { conf = 0.35, iou = 0.5, names = NAMES, only = null } = {}) {
   const nc = dims[1] - 4, n = dims[2], found = [];
+  const ids = [...Array(nc).keys()].filter((c) => !only || only.has(names[c]));
   for (let i = 0; i < n; i++) {
     let best = -1, score = conf;
-    for (let c = 0; c < nc; c++) { const s = out[(4 + c) * n + i]; if (s > score) { score = s; best = c; } }
+    for (const c of ids) { const s = out[(4 + c) * n + i]; if (s > score) { score = s; best = c; } }
     if (best < 0) continue;
     const cx = out[i], cy = out[n + i], w = out[2 * n + i], h = out[3 * n + i];
     found.push({

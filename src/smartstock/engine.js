@@ -16,6 +16,7 @@ const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
+import { makeShelf, logHtml, SHELF } from './shelf';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
 export function mountVoiceApp(host, opts = {}) {
@@ -86,7 +87,7 @@ export function mountVoiceApp(host, opts = {}) {
   const S={
    role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
-   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:'coco'},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
+   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:'coco',shelf:makeShelf(),log:[]},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
   };
   S.notes=[];S.range=7;S.orders=[];S.user=null;S.drawer=null;S.live=false;S.me=null;S.team=null;S.vendors=null;S.expired=null;
   S.rules={lowAlert:true,expAlert:true,anomaly:true,confirm:true,limit:15,adminFinance:false,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3};
@@ -879,13 +880,15 @@ export function mountVoiceApp(host, opts = {}) {
   function stopWatch(){const W=S.watch;stopDetect();if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}if(W.link){W.link.close();W.link=null}W.remote=null}
   function attachWatch(){const W=S.watch,v=stage.querySelector('#lw-cam'),s=W.stream||W.remote;if(v&&s&&v.srcObject!==s){v.srcObject=s;v.play().catch(()=>{})}}
   /* object detection on the camera picture (laptop only); the model is COCO by default, or our fruit model when picked */
-  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false}
+  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset()}
   function onDet(t){
    const D=S.watch.det;
    if(t.err){stopDetect();D.err=t.err;return refresh()}
    const st=stage.querySelector('#lw-stat'),ct=stage.querySelector('#lw-counts');
    if(st)st.textContent=`${D.d.backend} · ${t.fps.toFixed(1)} fps · ${Math.round(t.ms)} ms`;
-   if(ct){const c=countBy(t.boxes),k=Object.keys(c).sort((a,b)=>(FRUIT.has(b)-FRUIT.has(a))||c[b]-c[a]);ct.innerHTML=k.length?k.map(n=>`<span class="chip" aria-pressed="${FRUIT.has(n)}">${n} ×${c[n]}</span>`).join(''):`<span class="demo-note">${L('Nothing detected.','Tiada dikesan.')}</span>`}
+   const c0=countBy(t.boxes);for(const e of D.shelf.feed(c0))D.log.unshift({...e,at:new Date()});D.log.length=Math.min(D.log.length,8);
+   const lg=stage.querySelector('#lw-log');if(lg)lg.innerHTML=logHtml(D,L,esc);
+   if(ct){const c=c0,k=Object.keys(c).sort((a,b)=>(FRUIT.has(b)-FRUIT.has(a))||c[b]-c[a]);ct.innerHTML=k.length?k.map(n=>`<span class="chip" aria-pressed="${FRUIT.has(n)}">${n} ×${c[n]}</span>`).join(''):`<span class="demo-note">${L('Nothing detected.','Tiada dikesan.')}</span>`}
   }
   /* pick the model; if detection is running it restarts with the new one */
   function pickModel(m){const D=S.watch.det,was=D.on;stopDetect();if(D.d){D.d.release().catch(()=>{});D.d=null}D.model=m;D.err='';return was?toggleDetect():refresh()}
@@ -893,7 +896,7 @@ export function mountVoiceApp(host, opts = {}) {
    const D=S.watch.det;
    if(D.on){stopDetect();return refresh()}
    D.loading=true;D.err='';refresh();
-   try{D.d=D.d||await createDetector({model:D.model});D.on=true;D.stop=startLoop(D.d,()=>({video:stage.querySelector('#lw-cam'),canvas:stage.querySelector('#lw-det')}),onDet)}
+   try{D.d=D.d||await createDetector({model:D.model});D.on=true;D.log=[];D.stop=startLoop(D.d,()=>({video:stage.querySelector('#lw-cam'),canvas:stage.querySelector('#lw-det')}),onDet,{conf:0.35,iou:0.5,only:SHELF})}
    catch(e){D.err=L('Could not start detection: ','Tidak dapat mulakan pengesanan: ')+String(e&&e.message||e)}
    D.loading=false;refresh();
   }
