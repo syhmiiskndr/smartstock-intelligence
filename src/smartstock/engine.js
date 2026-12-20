@@ -789,7 +789,7 @@ export function mountVoiceApp(host, opts = {}) {
    }else if(d.type==='waste'){
     if(amt>S.rules.limit){if(S.live)dbw(()=>DB.requestWaste(p,q));else addReq({kind:'writeoff',item:p.id,qty:q,amount:amt,by:isMgr()?who():'staff',rkey:'rep'});
      panel({state:L('Awaiting approval','Menunggu kelulusan'),tone:'warn',title:L('Sent to admin.','Dihantar kepada admin.'),body:L(`${rm(amt)} is above the automatic write-off limit.`,`${rm(amt)} melebihi had tulis-off automatik.`),ttl:7000})}
-    else{p.qty=r2(p.qty-q);addMove(p,'waste',q);dbw(()=>DB.waste(p,q));S.waste.push({n:pn(p),amt});S.pulse=p.id;refresh();panel({state:L('Recorded','Direkod'),tone:'ok',title:L(`Waste logged: ${fq(q)} ${U(p.unit)} ${n}.`,`Sisa ${fq(q)} ${U(p.unit)} ${n} direkod.`),body:L(`Waste cost ${rm(amt)}.`,`Kos sisa ${rm(amt)}.`),ttl:7000})}
+    else{p.qty=r2(p.qty-q);addMove(p,'waste',q);dbw(()=>DB.waste(p,q));S.waste.push({n:pn(p),amt,img:p.imgUrl});S.pulse=p.id;refresh();panel({state:L('Recorded','Direkod'),tone:'ok',title:L(`Waste logged: ${fq(q)} ${U(p.unit)} ${n}.`,`Sisa ${fq(q)} ${U(p.unit)} ${n} direkod.`),body:L(`Waste cost ${rm(amt)}.`,`Kos sisa ${rm(amt)}.`),ttl:7000})}
    }else if(d.type==='order'){
     const dup=pending().find(r=>r.kind==='order'&&r.item===p.id);
     if(!dup){if(S.live)dbw(()=>DB.requestPO(p,q));else addReq({kind:'order',item:p.id,qty:q,amount:amt,supplier:p.sup,by:isMgr()?who():'staff',rkey:'low'})}
@@ -837,7 +837,7 @@ export function mountVoiceApp(host, opts = {}) {
    }
    r.status=ok?'approved':'rejected';
    if(ok&&r.kind==='order')newPO(r);
-   if(ok&&r.kind==='writeoff'){const p=prod(r.item);dbw(()=>DB.waste(p,r.qty));p.qty=r2(Math.max(0,p.qty-r.qty));S.waste.push({n:pn(p),amt:r.amount})}
+   if(ok&&r.kind==='writeoff'){const p=prod(r.item);dbw(()=>DB.waste(p,r.qty));p.qty=r2(Math.max(0,p.qty-r.qty));S.waste.push({n:pn(p),amt:r.amount,img:p.imgUrl})}
    S.scene==='ops'?refresh():go('ops');
    panel({state:ok?L('Approved','Dilulus'):L('Rejected','Ditolak'),tone:ok?'ok':'bad',said,title:ok?(r.kind==='order'?L(`Order sent to ${r.supplier}.`,`Order dihantar kepada ${r.supplier}.`):L('Stock written off and waste cost calculated.','Stok ditulis-off dan kos sisa dikira.')):L('Request rejected and recorded.','Permintaan ditolak dan direkod.'),body:L('The action is in the audit trail.','Tindakan masuk jejak audit.'),chips:[{label:L('View trail','Lihat jejak'),fn:showAudit}],ttl:8000});
   }
