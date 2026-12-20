@@ -197,23 +197,33 @@
 #ss-root .drv span{text-align:right;color:var(--ink-2);font-variant-numeric:tabular-nums}
 
 /* freshness camera */
-#ss-root .fresh{display:grid;grid-template-columns:minmax(260px,430px) 1fr;gap:28px;margin-top:22px;align-items:start}
-@media(max-width:780px){#ss-root .fresh{grid-template-columns:1fr}}
-#ss-root .finder{position:relative;aspect-ratio:4/3;border-radius:30px;background:radial-gradient(circle at 50% 45%,#2c2c2e,#0b0b0c);overflow:hidden;display:grid;place-items:center;box-shadow:var(--shadow-lg)}
-#ss-root .finder .fc{position:absolute;width:34px;height:34px;border:3px solid #FFD60A}
-#ss-root .fc.f1{top:18px;left:18px;border-right:0;border-bottom:0;border-radius:12px 0 0 0}#ss-root .fc.f2{top:18px;right:18px;border-left:0;border-bottom:0;border-radius:0 12px 0 0}
-#ss-root .fc.f3{bottom:18px;left:18px;border-right:0;border-top:0;border-radius:0 0 0 12px}#ss-root .fc.f4{bottom:18px;right:18px;border-left:0;border-top:0;border-radius:0 0 12px 0}
-#ss-root .finder.scanning::after{content:"";position:absolute;left:0;right:0;height:3px;background:#FFD60A;box-shadow:0 0 22px #FFD60A;animation:ss-scan 1.5s ease-in-out}
-@keyframes ss-scan{from{top:8%}50%{top:90%}to{top:8%}}
+/* Fresh page: one column of capture (viewfinder, one labelled button, quiet alternatives), one column of results */
+#ss-root .fresh{display:grid;grid-template-columns:minmax(280px,440px) minmax(0,1fr);gap:32px;margin-top:24px;align-items:start}
+@media(max-width:780px){#ss-root .fresh{grid-template-columns:1fr;gap:24px}}
+#ss-root .fresh>div{display:flex;flex-direction:column;gap:16px;min-width:0}
+#ss-root .finder{position:relative;aspect-ratio:4/3;border-radius:24px;background:var(--glass);border:1px solid var(--glass-edge);overflow:hidden;display:grid;place-items:center;box-shadow:var(--shadow-lg)}
 #ss-root .finder .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-#ss-root .finder .fc{z-index:1}
-#ss-root .cam-links{gap:8px;margin-top:10px}
-#ss-root .cam-links .btn{font-size:12.5px;padding:7px 14px}
+#ss-root .fz{position:absolute;inset:9% 7%;border-radius:18px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;text-align:center;border:2px dashed var(--accent);color:var(--accent);padding:12px;z-index:1;pointer-events:none}
+#ss-root .finder.live .fz{border:1.5px solid rgba(255,255,255,.7);box-shadow:0 0 0 9999px rgba(0,0,0,.18)}
+#ss-root .fz-art{width:min(62%,230px);height:auto;opacity:.9}
+#ss-root .fz-cap{margin:0;font-size:14px;line-height:1.35;color:var(--ink-2);max-width:26ch}
+#ss-root .finder.scanning::after{content:"";position:absolute;left:7%;right:7%;height:3px;border-radius:2px;background:var(--accent);box-shadow:0 0 18px var(--accent);animation:ss-scan 1.5s ease-in-out;z-index:2}
+@keyframes ss-scan{from{top:8%}50%{top:90%}to{top:8%}}
+#ss-root .fctl{display:flex;flex-direction:column;gap:12px}
+#ss-root .btn.fscan{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;height:56px;padding:0 20px;border-radius:18px;font-size:17px;font-weight:600}
+#ss-root .btn.fscan:disabled{opacity:.6}
+#ss-root .fctl .cam-links{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0}
+#ss-root .cam-links .btn{font-size:13.5px;padding:8px 16px}
 #ss-root .ai-check{margin-top:12px;padding:12px 16px;border-radius:18px;background:var(--warn-soft);color:var(--warn);font-size:13.5px;line-height:1.35}
 #ss-root .ai-check b{display:block;margin-bottom:2px}
-#ss-root .fresh .row{justify-content:center}
-#ss-root .fresh .row .btn.big{width:76px;height:76px;padding:0;border-radius:50%;font-size:0;background:#fff;color:#000;box-shadow:0 0 0 4px var(--bg),0 0 0 6px var(--ink-2);transition:transform .3s var(--spring)}
-#ss-root .fresh .row .btn.big:active{transform:scale(.88)}
+#ss-root .fside{gap:16px}
+#ss-root .ftips{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:10px;font-size:15px;line-height:1.35}
+#ss-root .ftips li{position:relative;padding-left:18px}
+#ss-root .ftips li::before{content:"";position:absolute;left:0;top:.5em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+#ss-root .fhint{margin:0}
+#ss-root .fwaste{margin:12px 0 0}
+#ss-root .fside .bubbles{margin-top:0}
+#ss-root .fside .result,#ss-root .fside .ai-check{margin:0}
 #ss-root .result{display:flex;align-items:center;gap:18px;border-radius:26px;padding:16px 20px;margin-top:0}
 #ss-root .result b{font:700 32px/1 var(--font);letter-spacing:-.03em}
 #ss-root .p-chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}
