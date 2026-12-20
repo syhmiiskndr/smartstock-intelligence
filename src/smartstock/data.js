@@ -242,7 +242,8 @@ export async function loadAll() {
   // waste cost per product over 7 days (UI needs at least one row)
   const wmap = {};
   for (const w of ws) { const pr = w.batches && pid[w.batches.product_id]; if (pr) wmap[pr.name] = (wmap[pr.name] || 0) + num(w.waste_cost); }
-  let waste = Object.entries(wmap).map(([n, amt]) => ({ n, amt })).sort((a, b) => b.amt - a.amt);
+  const wimg = {}; for (const w of ws) { const pr = w.batches && pid[w.batches.product_id]; if (pr) wimg[pr.name] = pr.imgUrl; }
+  let waste = Object.entries(wmap).map(([n, amt]) => ({ n, amt, img: wimg[n] || '' })).sort((a, b) => b.amt - a.amt);
   if (!waste.length) waste = [{ n: '-', amt: 0.01 }];
 
   const vname = Object.fromEntries(vend.map((v) => [v.vendor_id, v.vendor_name]));
