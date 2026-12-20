@@ -39,3 +39,23 @@ const evil=tilesHtml({steady:{apple:'<img>'},log:[{type:'took',name:'<script>',n
 ok(!evil.includes('<script>')&&!evil.includes('<img>'),'text from the network is escaped');
 ok(countsHtml({apple:2,orange:1},L).includes('Apples 2')&&bannerHtml(null,L)===''&&bannerHtml(log[0],L).includes('Someone took 1 apple'),'overlay counts and banner');
 ok(lastHtml(null,L)===''&&lastHtml(rs,L).includes('Someone took 1 apple'),'last event line');
+
+// auto-deduct waiting list (15 s)
+{
+  const { makePending } = await import('../shelf.js');
+  const p = makePending(15000);
+  p.take('orange', 1, 0);
+  ok(p.due(14999).length === 0 && p.list().length === 1, 'a take is not deducted before 15 s');
+  p.back('orange', 1);
+  ok(p.list().length === 0 && p.due(99999).length === 0, 'putting the fruit back inside 15 s cancels the deduction');
+  p.take('apple', 2, 0); p.back('apple', 1);
+  const d = p.due(15000);
+  ok(d.length === 1 && d[0].name === 'apple' && d[0].n === 1, 'one of two apples returned: only one is deducted after 15 s');
+  p.take('apple', 1, 0); p.back('orange', 1);
+  ok(p.due(15000).length === 1, 'returning a different fruit does not cancel');
+  const s2 = makeShelf();
+  const f = (c) => { let ev = []; for (let i = 0; i < 3; i++) ev = ev.concat(s2.feed(c)); return ev };
+  f({ apple: 1, orange: 1 });
+  const out = f({ apple: 0, orange: 0 });
+  ok(out.length === 1 && out[0].type === 'out' && out[0].gone.apple === 1 && out[0].gone.orange === 1, "'out' says which fruit left, so a cleared shelf is also deducted");
+}

@@ -109,7 +109,7 @@ export async function loadAll() {
   try { await supabase.rpc('generate_tasks'); } catch (e) { /* ignore */ }
   const todayISO = new Date().toISOString().slice(0, 10);
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ, mlQ] = await Promise.all([
+  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ, mlQ, gramsQ] = await Promise.all([
     supabase.from('profiles').select('user_id, full_name, role, company_id, is_active, email'),
     supabase.from('companies').select('*'),
     supabase.from('product_overview').select('*').order('product_name'),
@@ -133,6 +133,8 @@ export async function loadAll() {
     supabase.from('tasks').select('*').or(`status.eq.open,and(status.eq.done,done_at.gte.${startOfToday.toISOString()})`).order('created_at', { ascending: false }).limit(120),
     // CatBoost daily predictions; an error here (table not migrated yet) just means Analytics keeps its own maths
     supabase.from('demand_predictions').select('product_id, origin, day, qty').gte('day', todayISO),
+    // what one piece weighs (products.unit_grams, 0014); Live Watch needs it to turn "took 1 apple" into kg
+    supabase.from('products').select('product_id, unit_grams').not('unit_grams', 'is', null),
   ]);
   const prof = orThrow(profiles), comp = orThrow(companies), ov = orThrow(overview), bat = orThrow(batches),
     tx = orThrow(txs), ws = orThrow(wastes), vend = orThrow(vendors);
@@ -161,6 +163,7 @@ export async function loadAll() {
   // newest forecast per product
   const fcBy = {};
   for (const f of (forecastsQ.data || [])) if (!fcBy[f.product_id]) fcBy[f.product_id] = f;
+  const gramsBy = Object.fromEntries((gramsQ.data || []).map((r) => [r.product_id, num(r.unit_grams)]));
   const mlBy = {};
   for (const r of (mlQ.data || [])) { const m = mlBy[r.product_id] || (mlBy[r.product_id] = { origin: r.origin, byDay: {} }); m.byDay[r.day] = num(r.qty); if (r.origin > m.origin) m.origin = r.origin; }
   const products = ov.map((p) => {
@@ -183,7 +186,7 @@ export async function loadAll() {
       qty: num(p.on_hand), cap: num(p.capacity) || reorder * 4, reorder,
       cost: a.q > 0 ? a.v / a.q : 0,
       exp: p.next_expiry ? Math.max(0, dayDiff(p.next_expiry, new Date())) : 999,
-      avg: Math.max(fa || num(p.avg_daily_use), 0.05), fc, ml: mlBy[p.product_id] || null,
+      avg: Math.max(fa || num(p.avg_daily_use), 0.05), fc, ml: mlBy[p.product_id] || null, unitGrams: gramsBy[p.product_id] || 0,
       sup: a.sup || (vend[0] && vend[0].vendor_name) || '-', supId: a.supId || (vend[0] && vend[0].vendor_id) || null,
     };
   });
@@ -299,7 +302,7 @@ const rpc = async (fn, args) => { const { error, data } = await supabase.rpc(fn,
 export const watchChannel = () => { if (!CID) throw new Error('Sign in first.'); return realtimeChannel(supabase, `watch-${CID}`); };
 export const seedSample = () => rpc('seed_demo_fruit_shop');
 export const resetDemo = () => rpc('reset_demo');
-export const usage = (p, q) => rpc('record_usage', { p_product: p.dbId, p_qty: q });
+export const usage = (p, q, auto = false) => rpc('record_usage', { p_product: p.dbId, p_qty: q, ...(auto ? { p_notes: 'Live Watch', p_automated: true } : {}) });
 
 // o = { vendorId, cost, expiry (YYYY-MM-DD), notes }
 export const receive = (p, q, o = {}) =>

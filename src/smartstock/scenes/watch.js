@@ -10,7 +10,7 @@ export default function watchScene(api) {
   function watch() {
     const W = S.watch, cam = W.role === 'cam', on = cam ? !!W.stream : !!W.link, live = cam ? !!W.stream : !!W.remote, D = W.det;
     const over = cam && live && D.on
-      ? `<span class="lw-stat" id="lw-stat"></span><div class="lw-banner" id="lw-banner"></div><div class="lw-counts" id="lw-counts">${countsHtml(D.shelf.steady, L)}</div>` : '';
+      ? `<span class="lw-stat" id="lw-stat"></span><div class="lw-banner" id="lw-banner"></div><div class="lw-counts" id="lw-counts">${countsHtml(D.shelf.steady, L)}</div><div class="lw-pend" id="lw-pend"></div>` : '';
     const view = live
       ? `<video id="lw-cam" autoplay playsinline muted></video>${cam && D.on ? '<canvas id="lw-det"></canvas>' : ''}`
       : `<div class="lw-off"><b>${cam ? L('Camera is off', 'Kamera ditutup') : on ? L('Waiting for the camera…', 'Menunggu kamera…') : L('Not connected', 'Tidak bersambung')}</b>

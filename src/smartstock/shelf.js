@@ -16,7 +16,7 @@ export function makeShelf({ names = [...SHELF], hold = 3 } = {}) {
       const cur = recent[0];
       if (!steady) { steady = cur; return []; }
       const was = steady.reduce((a, b) => a + b, 0), now = cur.reduce((a, b) => a + b, 0), ev = [];
-      if (was > 0 && now === 0) ev.push({ type: 'out' });
+      if (was > 0 && now === 0) ev.push({ type: 'out', gone: Object.fromEntries(names.map((n, i) => [n, steady[i]])) });
       names.forEach((name, i) => {
         const d = cur[i] - steady[i];
         if (d < 0 && now > 0) ev.push({ type: 'took', name, n: -d });
@@ -25,6 +25,21 @@ export function makeShelf({ names = [...SHELF], hold = 3 } = {}) {
       steady = cur;
       return ev;
     },
+  };
+}
+
+/* Auto-deduct waits `hold` ms after a take; a put-back of the same fruit inside that time cancels the oldest waiting takes. */
+export function makePending(hold = 15000) {
+  const q = [];
+  return {
+    take(name, n, now) { if (n > 0) q.push({ name, n, due: now + hold }); },
+    back(name, n) {
+      for (const t of q) { if (t.name !== name || n <= 0) continue; const m = Math.min(t.n, n); t.n -= m; n -= m; }
+      for (let i = q.length - 1; i >= 0; i--) if (q[i].n <= 0) q.splice(i, 1);
+    },
+    due(now) { const out = []; for (let i = 0; i < q.length;) { if (q[i].due <= now) out.push(...q.splice(i, 1)); else i++; } return out; },
+    list() { return q.map((t) => ({ ...t })); },
+    clear() { q.length = 0; },
   };
 }
 
@@ -61,3 +76,6 @@ export function tilesHtml(rs, L, now = Date.now()) {
   return `<div class="lw-tiles">${tile(num('apple'), label('apple', L))}${tile(num('orange'), label('orange', L))}${status}</div>`;
 }
 export const lastHtml = (rs, L) => (rs && rs.log && rs.log[0] ? row(rs.log[0], L) : '');
+
+// waiting deductions shown on the camera picture: "1 apple · 12 s", with a note when nothing can be deducted
+export const pendHtml = (items, now, L) => items.map((t) => `<span class="lw-pill lw-pend-i">${esc(t.n)} ${esc(label(t.name, L).toLowerCase())} · ${Math.max(0, Math.ceil((t.due - now) / 1000))} s${t.note ? ' · ' + esc(t.note) : ''}</span>`).join('');
