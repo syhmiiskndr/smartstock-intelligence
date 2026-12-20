@@ -2,7 +2,7 @@
 import { shortReason } from '../freshText.js';
 export default function freshScene(api) {
   const { S, L, sayHint, sh, rm0, esc } = api;
-  const SRC={model:['AI model','Model AI'],claude:['Backup AI (Claude)','AI sandaran (Claude)']};
+  const SRC={model:['SmartStock Vision','SmartStock Vision'],claude:['Claude Vision (backup)','Claude Vision (sandaran)']};
   const MS_FRUIT={banana:'pisang',apple:'epal',orange:'oren'};
 
   // empty state: where to put the fruit (a tray zone with an apple and an orange, spaced apart)
@@ -26,6 +26,10 @@ export default function freshScene(api) {
    const T=F.target, tg=r&&r.target;
    const tgCol=tg?(tg.status==='ok'?'var(--ok)':tg.status.endsWith('far')?'var(--bad)':'var(--warn)'):'';
    const targetBar=T?`<div class="ai-check" style="border-color:var(--accent)"><b>${L('Recipe target','Sasaran resipi')}: ${Math.round(T.kg*1000)} g ${esc(T.fruit)}</b>${tg?`<span style="color:${tgCol};font-weight:600">${esc(api.targetMessage(tg,r.fruit||T.fruit,L))}</span>`:r&&!r.manual&&!r.none?L('No weight estimate for this photo: weigh it or count the pieces.','Tiada anggaran berat untuk gambar ini: timbang atau kira bilangan.'):L('Take a photo of what you have.','Ambil gambar apa yang ada.')} <button type="button" class="chip" data-target-off="1">${L('Clear target','Buang sasaran')}</button></div>`:'';
+   const stCol=r?(r.stage==='rotten'?'var(--bad)':r.stage==='semi'?'var(--warn)':'var(--ok)'):'';
+   const off=r?(100-r.conf)*.3:0, pos=r?(r.stage==='rotten'?92-off:r.stage==='semi'?50:8+off).toFixed(1):0;
+   const STK={apple:'FR-APL',orange:'FR-ORG',banana:'FR-BNN'};
+   const pic=r&&r.fruit?`<span class="rid-pic">${STK[r.fruit]?`<img src="/stickers/${STK[r.fruit]}.png" alt="">`:`<i>${esc(fruitCap[0]||'?')}</i>`}</span>`:'';
    const w=r&&r.weight;
    const kg=w?(w.grams/1000).toFixed(2):'';
    const chip=r&&SRC[r.source]?`<span class="sc-chip">${L(...SRC[r.source])}</span>`:'';
@@ -34,7 +38,10 @@ export default function freshScene(api) {
      <div class="est-s" role="group" aria-label="${L('Pieces','Biji')}"><div class="est-p"><button type="button" data-pieces="-1" aria-label="${L('One piece less','Kurang satu biji')}" ${w.count<=1?'disabled':''}>−</button><b aria-live="polite">${w.count}</b><button type="button" data-pieces="1" aria-label="${L('One piece more','Tambah satu biji')}">+</button></div><small>${w.count===1?L('piece','biji'):L('pieces','biji')}</small></div></div>
      ${w.note?`<p class="sc-warn">${L('Looks like a bunch. Check the count.','Nampak seperti sikat. Semak bilangan.')}</p>`:''}
      <p class="est-n">${L('Photo estimate. Please confirm.','Anggaran dari gambar. Sila sahkan.')}</p>`:'';
-   const res=r&&r.manual?manual:r&&r.none?none:r?`<div class="result sc-v">${chip}<svg width="76" height="76" viewBox="0 0 76 76" style="transform:rotate(-90deg)"><circle cx="38" cy="38" r="30" fill="none" stroke="var(--surface-2)" stroke-width="8"/><circle cx="38" cy="38" r="30" fill="none" stroke="${col}" stroke-width="8" stroke-linecap="round" stroke-dasharray="${(r.conf/100*c).toFixed(1)} ${c.toFixed(1)}"/></svg><div><b style="color:${col}">${chk?L('Check needed','Perlu semak'):lbl}</b><span class="say">${esc(fruitCap)}${chk?` · ${lbl.toLowerCase()}?`:''}</span></div></div>
+   const res=r&&r.manual?manual:r&&r.none?none:r?`<div class="result sc-v rid" style="--c:${col};--s:${stCol}">${chip}
+    <div class="rid-top">${pic}<div class="rid-id"><h2 class="rid-name">${esc(fruitCap||'?')}</h2><span class="rid-v">${chk?L('Check needed','Perlu semak'):lbl}</span></div>
+     <div class="rid-cf" role="img" aria-label="${r.conf}% ${L('sure','pasti')}"><b>${r.conf}<small>%</small></b><span>${L('sure','pasti')}</span></div></div>
+    <div class="rid-sc" aria-hidden="true"><div class="rid-bar"><i class="rid-pin${chk?' q':''}" style="left:${pos}%"></i></div><div class="rid-lb"><span>${stageTxt.fresh}</span><span>${stageTxt.semi}</span><span>${stageTxt.rotten}</span></div></div></div>
     ${r.needs?`<div class="ai-check">${esc(shortReason(r.reason,L))}</div>`:''}
     ${modelNote}${tiles}
     ${r.count>1&&!w?`<p class="meta">${L(`${r.count} fruit found. Showing the biggest.`,`${r.count} buah dijumpai. Memaparkan yang terbesar.`)}</p>`:''}
