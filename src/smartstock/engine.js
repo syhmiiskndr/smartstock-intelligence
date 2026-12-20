@@ -989,7 +989,7 @@ export function mountVoiceApp(host, opts = {}) {
    }
    if(F.scanning)return;
    if(auto){ // a browser only opens the camera after a real tap, not after a voice command
-    panel({state:L('Ready','Sedia'),tone:'ok',title:L('Tap the round button to take the photo.','Tekan butang bulat untuk ambil gambar.'),ttl:6000});
+    panel({state:L('Ready','Sedia'),tone:'ok',title:L('Tap Scan to take the photo.','Tekan Imbas untuk ambil gambar.'),ttl:6000});
     return;
    }
    if(F.stream)return snap();
