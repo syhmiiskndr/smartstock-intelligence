@@ -2,8 +2,8 @@
 import scene from '../scenes/analytics.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const days=(t,vals)=>Object.fromEntries(vals.map((v,i)=>{const d=new Date(t+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);return [d.toISOString().slice(0,10),v]}));
-function render(ml,cat){
-  const S={live:true,an:{metric:'usage',range:30,cmp:false,fc:true,cat},daily:{today:'2026-12-20',rows:[]},vendors:[{name:'V',lead:2}],use:{'1':3},waste:[{n:'Epal',amt:1}],moves:[],log:[]};
+function render(ml,cat,metric='usage',rows=[]){
+  const S={live:true,an:{metric,range:30,cmp:false,fc:true,cat},daily:{today:'2026-12-20',rows},vendors:[{name:'V',lead:2}],use:{'1':3},waste:[{n:'Epal',amt:1}],moves:[],log:[]};
   const P=[{id:'1',name:'Epal',en:'Apple',unit:'kg',qty:1,sup:'V',ml,cost:5,avg:3,fc:null}];
   const id=x=>x,api={S,L:(en)=>en,P,pn:p=>p.en,rm0:id,fq:id,U:id,esc:id,ic:()=>'',sh:()=>'',dateStr:()=>'d',costToday:()=>0,costAvg:()=>0,stockValue:()=>0,clamp:(v,a,b)=>Math.max(a,Math.min(b,v)),eta:()=>'',runDays:()=>9,aiTag:()=>'',series:()=>Array(30).fill(3)};
   return scene(api).analytics();
@@ -29,3 +29,12 @@ function renderEmpty(){const S={live:true,an:{metric:'cost',range:30,cmp:false,f
   return scene(api).analytics();}
 let threw=null;try{renderEmpty()}catch(e){threw=e}
 ok(!threw,'no items: Analytics renders instead of crashing'+(threw?' ('+threw.message+')':''));
+// Cost: predicted units x the cost per unit seen in recent usage (5 = RM 10 for 2 units), not the cost of stock on hand
+const rows=[{p:'1',d:'2026-12-19',uq:2,uc:10}];
+const fcVals=h=>{const m=/data-vals="([^"]*)"/.exec(h);return m?m[1].split(',').map(Number).slice(-7):[]};
+const cost=render({origin:'2026-12-20',byDay:week},null,'cost',rows);
+ok(/CatBoost/.test(cost),'Cost chart: labelled as the CatBoost forecast');
+ok(fcVals(cost).every(v=>Math.abs(v-45)<0.01),'Cost forecast = 9 units x RM 5 a unit = 45 a day (got '+fcVals(cost).join(' ')+')');
+ok(!/CatBoost/.test(render(null,null,'cost',rows)),'Cost without predictions: old maths, no CatBoost label');
+ok(!/CatBoost/.test(render({origin:'2026-12-20',byDay:week},null,'waste',rows)),'Waste is not forecast by CatBoost');
+ok(fcVals(render({origin:'2026-12-20',byDay:week},null,'cost',[])).every(v=>Math.abs(v-45)<0.01),'no usage rows yet: falls back to the item cost (5), still 45 a day');
