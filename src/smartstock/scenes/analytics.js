@@ -35,13 +35,17 @@ export default function analyticsScene(api) {
   /* CatBoost's next 7 days (from tomorrow) when the AI service has predicted for today; null = use the maths above */
   const mlWeek=p=>{const m=p&&p.ml,t=S.daily&&S.daily.today;if(!m||!t||m.origin!==t)return null;
    const r=[];for(let i=1;i<=7;i++){const d=new Date(t+'T00:00:00Z');d.setUTCDate(d.getUTCDate()+i);const v=m.byDay[d.toISOString().slice(0,10)];if(v==null)return null;r.push(v)}return r};
-  const mlUse=cat=>{if(cat)return mlWeek(P.find(p=>p.id===cat));const w=P.map(mlWeek);return P.length&&w.every(Boolean)?w[0].map((_,i)=>sum(w.map(x=>x[i]))):null};
+  /* cost of one unit as the Cost chart itself counts it: cost of what was used / units used (the stock on hand may be zero) */
+  const unitCost=p=>{let q=0,c=0;for(const r of (S.daily&&S.daily.rows)||[])if(r.p===p.id){q+=r.uq;c+=r.uc}return q>0?c/q:p.cost||0};
+  const mlUse=(cat,k=()=>1)=>{const w1=p=>{const w=mlWeek(p);return w&&w.map(v=>v*k(p))};if(cat)return w1(P.find(p=>p.id===cat));const w=P.map(w1);return P.length&&w.every(Boolean)?w[0].map((_,i)=>sum(w.map(x=>x[i]))):null};
+  /* CatBoost predicts units used; cost = predicted units x cost per unit. Waste and stock value are not predicted. */
+  const mlFor=(m,cat)=>m==='usage'?mlUse(cat):m==='cost'?mlUse(cat,unitCost):null;
   /* why the AI forecast is not showing (only after the app tried to get it) */
   const mlWhy=()=>{if(!S.live)return '';const r=globalThis.__ssMl;if(r&&r.why)return r.why;return P.some(p=>p.ml)?L('predictions are not for today yet','ramalan belum untuk hari ini'):L('no predictions could be read for your shop (not generated yet, or the table is not readable)','tiada ramalan boleh dibaca untuk kedai anda (belum dijana, atau jadual tak boleh dibaca)')};
   const lab=(i,n)=>i===n-1?L('Today','Hari ini'):i>=n?dateStr(i-(n-1)):dateStr(i-(n-1));
 
   function mainChart(m,n,cat){
-   const cur=seriesFor(m,n,cat),prv=S.an.cmp?seriesFor(m,n,cat,true):null,fc=S.an.fc?(m==='usage'&&mlUse(cat))||forecast(cur):[];
+   const cur=seriesFor(m,n,cat),prv=S.an.cmp?seriesFor(m,n,cat,true):null,fc=S.an.fc?mlFor(m,cat)||forecast(cur):[];
    const total=n+fc.length,W=720,H=280,pl=46,pr=14,pt=14,pb=30,cw=W-pl-pr,ph=H-pt-pb;
    const all=[...cur,...(prv||[]),...fc.map(v=>v*1.1)],mx=Math.max(...all,.01)*1.12,mn=0;
    const X=i=>pl+i*cw/(total-1),Y=v=>pt+(1-(v-mn)/(mx-mn))*ph;
@@ -158,7 +162,7 @@ export default function analyticsScene(api) {
       ${sel?`<button class="tbtn" data-an-cat="${sel.id}" aria-pressed="true">${pn(sel)} ${ic('x',13)}</button>`:''}</div>
      <div class="an-read" id="an-read" aria-live="polite"><b>${fmt(m,cur[n-1])}</b><span>${L('Today','Hari ini')} · ${pct>=0?'+':''}${pct}% ${L(`vs previous ${n} days`,`vs ${n} hari sebelum`)}</span><span class="pill ${tone(pct)}">${L('Total','Jumlah')} ${fmt(m,cs)}</span></div>
      ${mainChart(m,n,cat)}
-     <div class="legend"><span><i style="background:var(--accent)"></i>${L('Actual','Sebenar')}</span>${A.cmp?`<span><i style="background:var(--ink-2);opacity:.6"></i>${L('Previous period','Tempoh sebelum')}</span>`:''}${A.fc?`<span><i style="background:var(--accent);opacity:.35"></i>${A.metric==='usage'&&mlUse(A.cat)?L('AI forecast (CatBoost), an estimate','Ramalan AI (CatBoost), anggaran'):L('Forecast, an estimate','Ramalan, anggaran')}</span>`:''}${A.fc&&A.metric==='usage'&&!mlUse(A.cat)&&mlWhy()?`<span class="an-why">${L('AI forecast is off','Ramalan AI tidak aktif')}: ${esc(mlWhy())}</span>`:''}</div></div>
+     <div class="legend"><span><i style="background:var(--accent)"></i>${L('Actual','Sebenar')}</span>${A.cmp?`<span><i style="background:var(--ink-2);opacity:.6"></i>${L('Previous period','Tempoh sebelum')}</span>`:''}${A.fc?`<span><i style="background:var(--accent);opacity:.35"></i>${mlFor(A.metric,A.cat)?L('AI forecast (CatBoost), an estimate','Ramalan AI (CatBoost), anggaran'):L('Forecast, an estimate','Ramalan, anggaran')}</span>`:''}${A.fc&&(A.metric==='usage'||A.metric==='cost')&&!mlFor(A.metric,A.cat)&&mlWhy()?`<span class="an-why">${L('AI forecast is off','Ramalan AI tidak aktif')}: ${esc(mlWhy())}</span>`:''}</div></div>
     <div class="w an-half"><span class="cap">${L('Where the money goes','Ke mana wang pergi')}</span>${donut(cat)}<span class="say" style="margin:0">${L('Tap a slice or name to focus the chart on one product.','Ketik kepingan atau nama untuk fokus carta pada satu produk.')}</span></div>
     <div class="w an-half"><span class="cap">${L('Most used','Paling banyak digunakan')}</span>${ranking(cat,n)}</div>
     <div class="w an-half"><span class="cap">${L('Stock runway','Landasan stok')} <span class="pill">${L('estimate','anggaran')}</span></span>${runway()}</div>
