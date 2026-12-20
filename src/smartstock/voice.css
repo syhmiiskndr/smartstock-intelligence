@@ -856,6 +856,8 @@
 #ss-root .lw-ban{border-radius:999px;padding:6px 14px;font-size:14px;font-weight:600;background:#F5A94A;color:#412402}
 #ss-root .lw-ban.out{background:#FF7A66;color:#2A0A05}
 #ss-root .lw-counts{position:absolute;left:14px;bottom:14px;z-index:1;display:flex;gap:6px;flex-wrap:wrap}
+#ss-root .lw-pend{position:absolute;right:14px;bottom:14px;z-index:1;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+#ss-root .lw-pend-i{background:rgba(245,169,74,.9);color:#412402}
 #ss-root .lw-pill{background:rgba(10,18,48,.82);color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500}
 #ss-root .lw-act{margin-top:16px}#ss-root .lw-act summary{cursor:pointer;color:var(--ink-2);font-size:14px}
 #ss-root .lw-tiles{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;margin-bottom:16px}

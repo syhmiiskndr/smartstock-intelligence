@@ -16,7 +16,7 @@ const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
-import { makeShelf, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, SHELF } from './shelf';
+import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, SHELF } from './shelf';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
 export function mountVoiceApp(host, opts = {}) {
@@ -87,7 +87,7 @@ export function mountVoiceApp(host, opts = {}) {
   const S={
    role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
-   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),log:[]},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
+   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),log:[],pend:makePending(),pt:null},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
   };
   S.notes=[];S.range=7;S.orders=[];S.user=null;S.drawer=null;S.live=false;S.me=null;S.team=null;S.vendors=null;S.expired=null;
   S.rules={lowAlert:true,expAlert:true,anomaly:true,confirm:true,limit:15,adminFinance:false,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3};
@@ -884,13 +884,42 @@ export function mountVoiceApp(host, opts = {}) {
   function stopWatch(){const W=S.watch;stopDetect();if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}if(W.link){W.link.close();W.link=null}clearInterval(W.tick);W.tick=null;W.rs=null;W.remote=null}
   function attachWatch(){const W=S.watch,v=stage.querySelector('#lw-cam'),s=W.stream||W.remote;if(v&&s&&v.srcObject!==s){v.srcObject=s;v.play().catch(()=>{})}}
   /* object detection on the camera picture (laptop only); the model is COCO by default, or our fruit model when picked */
-  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset()}
+  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset();D.pend.clear();clearInterval(D.pt);D.pt=null}
+  /* auto-deduct: a take waits 15 s (a put-back cancels it), then the weight of the pieces leaves the stock; kg items use the piece weight set in products.unit_grams */
+  const fruitProduct=name=>P.find(p=>new RegExp(name==='apple'?'\\b(apple|epal)\\b':'\\b(orange|oren)\\b','i').test(p.en+' '+p.name));
+  const pieceQty=(p,n)=>p.unit==='kg'?r2((p.unitGrams||0)*n/1000):n;
+  function paintPend(){
+   const el=stage.querySelector('#lw-pend');if(!el)return;
+   el.innerHTML=pendHtml(S.watch.det.pend.list().map(t=>{const p=fruitProduct(t.name);return {...t,note:p&&pieceQty(p,t.n)>0?'-'+fq(pieceQty(p,t.n))+' '+U(p.unit):L('set piece weight','tetapkan berat sebiji')}}),Date.now(),L);
+  }
+  function pendTick(){
+   const D=S.watch.det;
+   for(const t of D.pend.due(Date.now())){
+    const p=fruitProduct(t.name),q=p?pieceQty(p,t.n):0;
+    if(!p||!(q>0))notify('warn',L('Not deducted','Tidak ditolak'),L(`Set the weight of one ${t.name} to deduct stock automatically.`,`Tetapkan berat sebiji ${t.name} untuk tolak stok secara automatik.`));
+    else if(q>p.qty)notify('bad',L('Not deducted','Tidak ditolak'),L(`${pn(p)}: only ${fq(p.qty)} ${U(p.unit)} in stock.`,`${pn(p)}: hanya ${fq(p.qty)} ${U(p.unit)} dalam stok.`));
+    else{p.qty=r2(p.qty-q);S.use[p.id]+=q;addMove(p,'usage',q);dbw(()=>DB.usage(p,q,true));S.pulse=p.id;
+     notify('ok',L('Stock deducted','Stok ditolak'),L(`${t.n} ${t.name}: ${fq(q)} ${U(p.unit)} of ${pn(p)} taken, seen by Live Watch.`,`${t.n} ${t.name}: ${fq(q)} ${U(p.unit)} ${pn(p)} diambil, dilihat oleh Live Watch.`))}
+   }
+   paintPend();if(!D.pend.list().length){clearInterval(D.pt);D.pt=null}
+  }
+  function autoWatch(evs){
+   const D=S.watch.det,now=Date.now();
+   for(const e of evs){
+    if(e.type==='took'&&fruitProduct(e.name))D.pend.take(e.name,e.n,now);
+    else if(e.type==='out'){for(const [name,n] of Object.entries(e.gone||{}))if(fruitProduct(name))D.pend.take(name,n,now)}
+    else if(e.type==='added')D.pend.back(e.name,e.n);
+   }
+   if(D.pend.list().length&&!D.pt)D.pt=setInterval(pendTick,1000);
+   paintPend();
+  }
   function onDet(t){
    const D=S.watch.det;
    if(t.err){stopDetect();D.err=t.err;return refresh()}
    const st=stage.querySelector('#lw-stat');
    if(st)st.textContent=`${D.d.backend} · ${t.fps.toFixed(1)} fps`;
-   for(const e of D.shelf.feed(countBy(t.boxes)))D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);
+   const evs=D.shelf.feed(countBy(t.boxes));
+   for(const e of evs)D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);autoWatch(evs);
    const lg=stage.querySelector('#lw-log'),ct=stage.querySelector('#lw-counts'),bn=stage.querySelector('#lw-banner');
    if(lg)lg.innerHTML=logHtml(D,L);
    if(ct)ct.innerHTML=countsHtml(D.shelf.steady,L);
