@@ -890,7 +890,7 @@ export function mountVoiceApp(host, opts = {}) {
   const pieceQty=(p,n)=>p.unit==='kg'?r2((p.unitGrams||0)*n/1000):n;
   function paintPend(){
    const el=stage.querySelector('#lw-pend');if(!el)return;
-   el.innerHTML=pendHtml(S.watch.det.pend.list().map(t=>{const p=fruitProduct(t.name);return {...t,note:p&&pieceQty(p,t.n)>0?'-'+fq(pieceQty(p,t.n))+' '+U(p.unit):L('set piece weight','tetapkan berat sebiji')}}),Date.now(),L);
+   el.innerHTML=pendHtml(S.watch.det.pend.list().map(t=>{const p=fruitProduct(t.name);return {...t,note:p&&pieceQty(p,t.n)>0?'-'+fqx(pieceQty(p,t.n))+' '+U(p.unit):L('set piece weight','tetapkan berat sebiji')}}),Date.now(),L);
   }
   function pendTick(){
    const D=S.watch.det;
@@ -899,7 +899,7 @@ export function mountVoiceApp(host, opts = {}) {
     if(!p||!(q>0))notify('warn',L('Not deducted','Tidak ditolak'),L(`Set the weight of one ${t.name} to deduct stock automatically.`,`Tetapkan berat sebiji ${t.name} untuk tolak stok secara automatik.`));
     else if(q>p.qty)notify('bad',L('Not deducted','Tidak ditolak'),L(`${pn(p)}: only ${fq(p.qty)} ${U(p.unit)} in stock.`,`${pn(p)}: hanya ${fq(p.qty)} ${U(p.unit)} dalam stok.`));
     else{p.qty=r2(p.qty-q);S.use[p.id]+=q;addMove(p,'usage',q);dbw(()=>DB.usage(p,q,true));S.pulse=p.id;
-     notify('ok',L('Stock deducted','Stok ditolak'),L(`${t.n} ${t.name}: ${fq(q)} ${U(p.unit)} of ${pn(p)} taken, seen by Live Watch.`,`${t.n} ${t.name}: ${fq(q)} ${U(p.unit)} ${pn(p)} diambil, dilihat oleh Live Watch.`))}
+     notify('ok',L('Stock deducted','Stok ditolak'),L(`${t.n} ${t.name}: ${fqx(q)} ${U(p.unit)} of ${pn(p)} taken, seen by Live Watch.`,`${t.n} ${t.name}: ${fqx(q)} ${U(p.unit)} ${pn(p)} diambil, dilihat oleh Live Watch.`))}
    }
    paintPend();if(!D.pend.list().length){clearInterval(D.pt);D.pt=null}
   }

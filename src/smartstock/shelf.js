@@ -45,6 +45,7 @@ export function makePending(hold = 15000) {
 
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const NAME = { apple: ['Apples', 'Epal'], orange: ['Oranges', 'Oren'] };
+const ONE = { apple: ['apple', 'epal'], orange: ['orange', 'oren'] };
 const label = (n, L) => (NAME[n] ? L(NAME[n][0], NAME[n][1]) : String(n));
 const clock = (t) => new Date(Number(t) || 0).toLocaleTimeString([], { hour12: false });
 
@@ -78,4 +79,4 @@ export function tilesHtml(rs, L, now = Date.now()) {
 export const lastHtml = (rs, L) => (rs && rs.log && rs.log[0] ? row(rs.log[0], L) : '');
 
 // waiting deductions shown on the camera picture: "1 apple · 12 s", with a note when nothing can be deducted
-export const pendHtml = (items, now, L) => items.map((t) => `<span class="lw-pill lw-pend-i">${esc(t.n)} ${esc(label(t.name, L).toLowerCase())} · ${Math.max(0, Math.ceil((t.due - now) / 1000))} s${t.note ? ' · ' + esc(t.note) : ''}</span>`).join('');
+export const pendHtml = (items, now, L) => items.map((t) => `<span class="lw-pill lw-pend-i">${esc(t.n)} ${esc((t.n === 1 && ONE[t.name] ? L(...ONE[t.name]) : label(t.name, L)).toLowerCase())} · ${Math.max(0, Math.ceil((t.due - now) / 1000))} s${t.note ? ' · ' + esc(t.note) : ''}</span>`).join('');

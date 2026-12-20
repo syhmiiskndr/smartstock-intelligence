@@ -59,3 +59,9 @@ ok(lastHtml(null,L)===''&&lastHtml(rs,L).includes('Someone took 1 apple'),'last 
   const out = f({ apple: 0, orange: 0 });
   ok(out.length === 1 && out[0].type === 'out' && out[0].gone.apple === 1 && out[0].gone.orange === 1, "'out' says which fruit left, so a cleared shelf is also deducted");
 }
+{
+  const { pendHtml } = await import('../shelf.js');
+  const L = (en) => en;
+  const h = pendHtml([{ name: 'orange', n: 1, due: 15000, note: '-0.21 kg' }, { name: 'apple', n: 2, due: 15000 }], 0, L);
+  ok(h.includes('1 orange ·') && h.includes('2 apples ·') && h.includes('-0.21 kg'), 'pending pill: singular for one, plural for two, shows 2 decimals');
+}
