@@ -1,5 +1,5 @@
 // Fallback chain + recipe target check, with fakes for the AI service and the Worker. Run: node src/smartstock/test/visionFlow.test.mjs
-import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight, scanRow, shopWeights, isMixed } from '../visionFlow.js';
+import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight, scanRow, shopWeights, isMixed, fitFrame } from '../visionFlow.js';
 import { toScanResult } from '../aiClient.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const L=(en)=>en;
@@ -15,6 +15,9 @@ shopWeights(r,()=>210);
 ok(r.fruits.every(f=>f.g===210)&&r.weight.grams===300,'mixed photo: each row uses the shop piece weight');
 r=shopWeights({fruit:'apple',fruits:[],weight:{count:4,grams:720,low_g:560,high_g:920}},()=>137.5);
 ok(r.weight.grams===550&&r.weight.count===4,'one kind: total re-weighed with the shop piece weight');
+const v=fitFrame(1600,900,[[300,300,200,200],[1100,300,200,200]]);
+ok(v.cover&&v.w===1200&&v.x===200&&v.x<=300&&v.x+v.w>=1300,'wide photo: fills the frame and keeps every box in view');
+ok(!fitFrame(1600,900,[[0,300,200,200],[1400,300,200,200]]).cover,'boxes too far apart: show the whole photo');
 r=await smartScan('f',{deps:deps(svc([item()],{count:3,grams:360}))});
 ok(r.source==='model'&&!r.needs&&r.weight.grams===360&&backupCalls===0,'1. confident model answer: used as is, Claude not called');
 

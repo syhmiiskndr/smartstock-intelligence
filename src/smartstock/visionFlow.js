@@ -50,6 +50,17 @@ export function fromBackup(b, expectedFruit = '') {
 /** More than one box, and not all the same fruit in the same state. */
 export const isMixed = (fruits = []) => fruits.length > 1 && new Set(fruits.map((f) => f.fruit + f.state)).size > 1;
 
+/** The part of the photo to show so it fills the 4:3 camera frame without cutting any box [x, y, w, h].
+ * cover false = the boxes are too far apart for that, so the whole photo has to be shown. */
+export function fitFrame(iw, ih, boxes) {
+  const w = Math.min(iw, ih * 4 / 3), h = Math.min(ih, iw * 3 / 4);
+  const x0 = Math.min(...boxes.map((b) => b[0])), x1 = Math.max(...boxes.map((b) => b[0] + b[2]));
+  const y0 = Math.min(...boxes.map((b) => b[1])), y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
+  if (x1 - x0 > w || y1 - y0 > h) return { cover: false, x: 0, y: 0, w: iw, h: ih };
+  const at = (lo, hi, size, max) => Math.min(Math.max((lo + hi - size) / 2, 0), max - size);
+  return { cover: true, x: at(x0, x1, w, iw), y: at(y0, y1, h, ih), w, h };
+}
+
 const PIECE_G = { banana: 120, apple: 180, orange: 150 };
 /** Weighs with the shop's own piece weight (products.unit_grams) where it is set. unitOf(fruit) -> grams or 0. */
 export function shopWeights(r, unitOf) {
