@@ -52,6 +52,7 @@ const clock = (t) => new Date(Number(t) || 0).toLocaleTimeString([], { hour12: f
 export function eventText(e, L) {
   const n = Number(e.n) || 0, name = String(e.name);
   if (e.type === 'out') return L('Out of stock: the shelf is empty', 'Stok habis: rak kosong');
+  if (e.type === 'spoiled') return L(`${n} ${name} looks spoiled`, `${n} ${MS[name] || name} nampak rosak`);
   if (e.type === 'took') return L(`Someone took ${n} ${name}`, `Ada orang ambil ${n} ${MS[name] || name}`);
   return L(`${n} ${name} added`, `${n} ${MS[name] || name} ditambah`);
 }
@@ -64,7 +65,8 @@ const row = (e, L) => `<p class="lw-ev ${e.type === 'out' ? 'out' : ''}"><time>$
 export const logHtml = (D, L) => D.log.map((e) => row(e, L)).join('') || `<p class="demo-note" style="margin:6px 2px 0">${L('Nothing yet.', 'Tiada lagi.')}</p>`;
 
 // camera screen: steady counts over the video, and a banner for a fresh alert
-export const countsHtml = (steady, L) => (steady ? Object.entries(steady).map(([n, v]) => `<span class="lw-pill">${esc(label(n, L))} ${Number(v) || 0}</span>`).join('') : `<span class="lw-pill">${L('Counting…', 'Mengira…')}</span>`);
+const bad = (rot, n, L) => (rot && Number(rot[n]) ? L(`, ${Number(rot[n])} spoiled`, `, ${Number(rot[n])} rosak`) : '');
+export const countsHtml = (steady, L, rot) => (steady ? Object.entries(steady).map(([n, v]) => `<span class="lw-pill${bad(rot, n, L) ? ' lw-rot' : ''}">${esc(label(n, L))} ${Number(v) || 0}${bad(rot, n, L)}</span>`).join('') : `<span class="lw-pill">${L('Counting…', 'Mengira…')}</span>`);
 export const bannerHtml = (ev, L) => (ev ? `<span class="lw-ban ${ev.type}">${esc(eventText(ev, L))}</span>` : '');
 
 // phone screen: three tiles (apples, oranges, status) from what the camera last sent; rs = { steady, log, now (camera clock), got (this clock) }
@@ -74,7 +76,7 @@ export function tilesHtml(rs, L, now = Date.now()) {
   const tile = (b, s, cls = '') => `<div class="lw-tile ${cls}"><b>${b}</b><span>${s}</span></div>`;
   const status = !fresh ? tile(L('No data', 'Tiada data'), L('Start detecting on the camera', 'Mulakan pengesanan pada kamera'), 'wait')
     : al ? tile(esc(eventText(al, L)), clock(al.at), 'bad') : tile(L('All good', 'Semua baik'), L('No alerts', 'Tiada amaran'), 'good');
-  return `<div class="lw-tiles">${tile(num('apple'), label('apple', L))}${tile(num('orange'), label('orange', L))}${status}</div>`;
+  return `<div class="lw-tiles">${['apple', 'orange'].map((k) => tile(num(k), label(k, L) + (fresh ? bad(rs.rot, k, L) : ''))).join('')}${status}</div>`;
 }
 export const lastHtml = (rs, L) => (rs && rs.log && rs.log[0] ? row(rs.log[0], L) : '');
 
