@@ -47,6 +47,18 @@ export function fromBackup(b, expectedFruit = '') {
   };
 }
 
+/** More than one box, and not all the same fruit in the same state. */
+export const isMixed = (fruits = []) => fruits.length > 1 && new Set(fruits.map((f) => f.fruit + f.state)).size > 1;
+
+const PIECE_G = { banana: 120, apple: 180, orange: 150 };
+/** Weighs with the shop's own piece weight (products.unit_grams) where it is set. unitOf(fruit) -> grams or 0. */
+export function shopWeights(r, unitOf) {
+  (r.fruits || []).forEach((f) => { f.g = f.n * (unitOf(f.fruit) || PIECE_G[f.fruit] || 150); });
+  const u = r.weight && !isMixed(r.fruits) && unitOf(r.fruit);
+  if (u) r.weight = scaleWeight({ ...r.weight, each: { g: u, lo: u * 0.8, hi: u * 1.2 } }, r.weight.count);
+  return r;
+}
+
 /** Runs the whole chain. Always resolves: { source: 'model' | 'claude' | 'manual', ... }. */
 export async function smartScan(file, { expectedFruit = '', unitGrams = 0, lang = 'en', deps = {} } = {}) {
   const inspect = deps.inspectPhoto || inspectPhoto;
@@ -58,7 +70,8 @@ export async function smartScan(file, { expectedFruit = '', unitGrams = 0, lang 
     catch (e) { ownError = e.kind || 'failed'; }
   } else ownError = 'not_configured';
 
-  if (own && !own.none && !own.needs) return own; // our model is sure: done
+  // sure: done. Mixed photo: keep our per-fruit answer, because the backup only gives one verdict for the whole photo
+  if (own && !own.none && (!own.needs || isMixed(own.fruits))) return own;
 
   const b = await backup(file, { expectedFruit, lang });
   if (b && b.found && b.stage) {

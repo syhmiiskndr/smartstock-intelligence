@@ -10,7 +10,7 @@ import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
 import { wireImagePicker, imagePickerHtml } from './itemImage.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
-import { smartScan, targetCheck, targetMessage, scaleWeight } from './visionFlow.js';
+import { smartScan, targetCheck, targetMessage, scaleWeight, shopWeights, isMixed } from './visionFlow.js';
 
 const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
@@ -863,7 +863,13 @@ export function mountVoiceApp(host, opts = {}) {
    try{
     // own model -> Claude backup (via our Worker) -> manual entry; see visionFlow.js
     const out=await smartScan(f,{expectedFruit:F.expect||'',lang:S.lang});
-    if(F.target&&out.weight)out.target=targetCheck(out.weight.grams,F.target.kg*1000,out.weight.count?out.weight.grams/out.weight.count:0);
+    shopWeights(out,n=>{const it=findItem(norm(n||''));return (it&&prod(it)?.unitGrams)||0});
+    if(F.target&&out.weight){
+     // a mixed photo counts only the good fruit of the recipe's kind
+     const good=isMixed(out.fruits)?out.fruits.filter(x=>x.state==='fresh'&&x.fruit===F.target.fruit):null;
+     const g=good?good.reduce((a,x)=>a+x.g,0):out.weight.grams,n=good?good.reduce((a,x)=>a+x.n,0):out.weight.count;
+     out.target=targetCheck(g,F.target.kg*1000,n?g/n:0);
+    }
     F.scanning=false;F.res=out;refresh();
     if(out.target)say(targetMessage(out.target,out.fruit||F.target.fruit,L));
    }catch(e){
@@ -1040,6 +1046,12 @@ export function mountVoiceApp(host, opts = {}) {
     return startDraft('receive',it,Math.round(r.weight.grams)/1000,'kg',L(`Photo: about ${r.weight.grams} g ${r.fruit||''}`,`Gambar: lebih kurang ${r.weight.grams} g ${r.fruit||''}`))}
    if(b=t.closest('#stage [data-waste]')){const r=S.fresh.res;if(!r||!r.weight)return;const it=findItem(norm(r.fruit||''));
     return scanWasteFlow(r,it)}
+   if(b=t.closest('#stage [data-stock-g],#stage [data-waste-g]')){const r=S.fresh.res,waste=b.dataset.wasteG!==undefined,fruit=b.dataset.wasteG||b.dataset.stockG;
+    const fs=((r&&r.fruits)||[]).filter(x=>x.fruit===fruit&&x.state===(waste?'rotten':'fresh'));if(!fs.length)return;
+    const grams=fs.reduce((a,x)=>a+x.g,0),n=fs.reduce((a,x)=>a+x.n,0),it=findItem(norm(fruit));
+    // the scan record saved for waste describes this group only, not the whole photo
+    if(waste)return scanWasteFlow({...r,fruit,bad:true,needs:false,conf:Math.min(...fs.map(x=>x.conf)),row:fs[0].row,weight:{grams,count:n}},it);
+    return startDraft('receive',it,Math.round(grams)/1000,'kg',L(`Photo: about ${grams} g ${fruit}`,`Gambar: lebih kurang ${grams} g ${fruit}`))}
    if(b=t.closest('#stage [data-pieces]')){const F=S.fresh,r=F.res,w=r&&r.weight;if(!w)return;
     r.weight=scaleWeight(w,w.count+Number(b.dataset.pieces));
     if(F.target)r.target=targetCheck(r.weight.grams,F.target.kg*1000,r.weight.each.g);

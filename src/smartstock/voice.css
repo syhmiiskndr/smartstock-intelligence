@@ -927,3 +927,16 @@
 #ss-root .lw-tile.bad{background:var(--bad-soft)}#ss-root .lw-tile.bad b,#ss-root .lw-tile.bad span{color:var(--bad)}
 #ss-root .lw .btn{display:inline-flex;align-items:center;gap:8px}
 #ss-root .lw .row{gap:8px}
+#ss-root .fz-box{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;animation:ss-pop .8s var(--spring)}
+#ss-root .fz-box rect{fill:none;stroke:var(--c);stroke-width:4}
+#ss-root .fz-box rect.tag{fill:var(--c);stroke:none}
+#ss-root .fz-box text{fill:#0b1230;font-family:var(--font);font-weight:700;text-anchor:middle}
+#ss-root .mx{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:10px}
+#ss-root .mx li{display:flex;align-items:center;flex-wrap:wrap;gap:10px 14px;padding:12px 14px;border-radius:18px;background:color-mix(in srgb,var(--c) 13%,transparent);border:1px solid color-mix(in srgb,var(--c) 45%,transparent)}
+#ss-root .mx img{width:48px;height:48px;object-fit:contain}
+#ss-root .mx-t{flex:1 1 150px;min-width:0;display:flex;flex-direction:column;gap:3px}
+#ss-root .mx-t b{font:700 22px/1.1 var(--font);color:var(--c)}
+#ss-root .mx-t span,#ss-root .mx-n{font-size:13px;color:var(--ink-2)}
+#ss-root .mx .mx-a{flex:1 0 150px;max-width:220px;min-height:44px;margin-left:auto}
+#ss-root .mx button.mx-a[data-waste-g]{background:var(--bad);border-color:var(--bad);color:#0b1230}
+#ss-root .finder:has(.fz-box) .shot{object-fit:contain}
