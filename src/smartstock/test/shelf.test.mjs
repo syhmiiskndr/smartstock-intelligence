@@ -65,3 +65,15 @@ ok(lastHtml(null,L)===''&&lastHtml(rs,L).includes('Someone took 1 apple'),'last 
   const h = pendHtml([{ name: 'orange', n: 1, due: 15000, note: '-0.21 kg' }, { name: 'apple', n: 2, due: 15000 }], 0, L);
   ok(h.includes('1 orange ·') && h.includes('2 apples ·') && h.includes('-0.21 kg'), 'pending pill: singular for one, plural for two, shows 2 decimals');
 }
+
+// freshness on the shelf
+import { readFileSync } from 'node:fs';
+import { cropSquare, verdict } from '../watchFresh.js';
+import { tilesHtml as tiles2, countsHtml as counts2 } from '../shelf.js';
+const P=(f,r)=>[0,0,f,0,0,r];
+ok(verdict(P(.05,.95),'orange')==='spoiled'&&verdict(P(.35,.65),'orange')==='check'&&verdict(P(.9,.1),'orange')==='fresh','spoiled only when the model clearly leans that way');
+const sq=cropSquare({x1:0,y1:10,x2:100,y2:210},640,480);
+ok(sq.x>=0&&Math.abs(sq.s-108)<1e-9,'crop: padded box, centre square, inside the picture');
+ok(counts2({apple:1,orange:2},L,{orange:1}).includes('Oranges 2, 1 spoiled')&&tiles2({steady:{orange:2},rot:{orange:1},log:[],now:1,got:1},L,1).includes('1 spoiled'),'spoiled count shows on camera and phone');
+ok(eventText({type:'spoiled',name:'orange',n:1},L)==='1 orange looks spoiled','spoiled event text');
+ok(readFileSync('public/models/freshness_cls.onnx').equals(readFileSync('ai/service/models/freshness_cls.onnx')),'browser and server use the same freshness model');

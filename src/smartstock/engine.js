@@ -17,6 +17,7 @@ import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
 import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, SHELF } from './shelf';
+import { createJudge } from './watchFresh.js';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
 export function mountVoiceApp(host, opts = {}) {
@@ -87,7 +88,7 @@ export function mountVoiceApp(host, opts = {}) {
   const S={
    role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
-   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),log:[],pend:makePending(),pt:null},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
+   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),rot:makeShelf(),log:[],pend:makePending(),pt:null},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
   };
   S.notes=[];S.range=7;S.orders=[];S.user=null;S.drawer=null;S.live=false;S.me=null;S.team=null;S.vendors=null;S.expired=null;
   S.rules={lowAlert:true,expAlert:true,anomaly:true,confirm:true,limit:15,adminFinance:false,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3};
@@ -890,7 +891,7 @@ export function mountVoiceApp(host, opts = {}) {
   function stopWatch(){const W=S.watch;stopDetect();if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}if(W.link){W.link.close();W.link=null}clearInterval(W.tick);W.tick=null;W.rs=null;W.remote=null}
   function attachWatch(){const W=S.watch,v=stage.querySelector('#lw-cam'),s=W.stream||W.remote;if(v&&s&&v.srcObject!==s){v.srcObject=s;v.play().catch(()=>{})}}
   /* object detection on the camera picture (laptop only); the model is COCO by default, or our fruit model when picked */
-  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset();D.pend.clear();clearInterval(D.pt);D.pt=null}
+  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset();D.rot.reset();D.pend.clear();clearInterval(D.pt);D.pt=null}
   /* auto-deduct: a take waits 15 s (a put-back cancels it), then the weight of the pieces leaves the stock; kg items use the piece weight set in products.unit_grams */
   const fruitProduct=name=>P.find(p=>new RegExp(name==='apple'?'\\b(apple|epal)\\b':'\\b(orange|oren)\\b','i').test(p.en+' '+p.name));
   const pieceQty=(p,n)=>p.unit==='kg'?r2((p.unitGrams||0)*n/1000):n;
@@ -925,17 +926,20 @@ export function mountVoiceApp(host, opts = {}) {
    const st=stage.querySelector('#lw-stat');
    if(st)st.textContent=`${D.d.backend} · ${t.fps.toFixed(1)} fps`;
    const evs=D.shelf.feed(countBy(t.boxes));
-   for(const e of evs)D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);autoWatch(evs);
+   // spoiled fruit: counted like the shelf (3 readings in a row), and reported when the number goes up
+   const was=D.rot.steady||{};D.rot.feed(countBy(t.boxes.filter(b=>b.state==='spoiled')));
+   const rot=Object.entries(D.rot.steady||{}).filter(([n,v])=>v>(was[n]||0)).map(([name,v])=>({type:'spoiled',name,n:v}));
+   for(const e of [...evs,...rot])D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);autoWatch(evs);
    const lg=stage.querySelector('#lw-log'),ct=stage.querySelector('#lw-counts'),bn=stage.querySelector('#lw-banner');
    if(lg)lg.innerHTML=logHtml(D,L);
-   if(ct)ct.innerHTML=countsHtml(D.shelf.steady,L);
+   if(ct)ct.innerHTML=countsHtml(D.shelf.steady,L,D.rot.steady);
    if(bn)bn.innerHTML=bannerHtml(alertNow(D.log,10000,Date.now()),L);
    sendShelf();
   }
   /* tell the viewers (phone) what the shelf looks like: when it changes, and every 4 s so a viewer that joins late catches up */
   function sendShelf(){
    const W=S.watch,D=W.det;if(!W.link||!W.link.shelf)return;
-   const p={steady:D.shelf.steady,log:D.log,now:Date.now()},j=JSON.stringify([p.steady,p.log]);
+   const p={steady:D.shelf.steady,rot:D.rot.steady,log:D.log,now:Date.now()},j=JSON.stringify([p.steady,p.rot,p.log]);
    if(j===W.sent.j&&p.now-W.sent.t<4000)return;
    W.sent={j,t:p.now};W.link.shelf(p);
   }
@@ -948,7 +952,10 @@ export function mountVoiceApp(host, opts = {}) {
    const D=S.watch.det;
    if(D.on){stopDetect();return refresh()}
    D.loading=true;D.err='';refresh();
-   try{D.d=D.d||await createDetector({model:D.model});D.on=true;D.log=[];D.stop=startLoop(D.d,()=>({video:stage.querySelector('#lw-cam'),canvas:stage.querySelector('#lw-det')}),onDet,{conf:0.35,iou:0.5,only:SHELF})}
+   try{D.d=D.d||await createDetector({model:D.model});
+    // counting still works if the freshness model cannot load
+    if(!D.judge){try{D.judge=await createJudge()}catch(e){notify('warn',L('Freshness is off','Kesegaran tidak aktif'),String(e&&e.message||e))}}
+    const det={detect:async(v,o)=>{const boxes=await D.d.detect(v,o);return D.judge?D.judge(v,boxes):boxes}};D.on=true;D.log=[];D.stop=startLoop(det,()=>({video:stage.querySelector('#lw-cam'),canvas:stage.querySelector('#lw-det')}),onDet,{conf:0.35,iou:0.5,only:SHELF})}
    catch(e){D.err=L('Could not start detection: ','Tidak dapat mulakan pengesanan: ')+String(e&&e.message||e)}
    D.loading=false;refresh();
   }
