@@ -916,11 +916,11 @@
 #ss-root .lw-pend-i{background:rgba(245,169,74,.9);color:#412402}
 #ss-root .lw-pill{background:rgba(10,18,48,.82);color:#fff;border-radius:999px;padding:5px 12px;font-size:13px;font-weight:500}
 #ss-root .lw-act{margin-top:16px}#ss-root .lw-act summary{cursor:pointer;color:var(--ink-2);font-size:14px}
-#ss-root .lw-tiles{display:grid;grid-template-columns:1fr 1fr 1.5fr;gap:8px;margin-bottom:16px}
-#ss-root .lw-tile{display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:16px;background:var(--surface)}
+#ss-root .lw-tiles{display:flex;gap:8px;margin-bottom:16px}
+#ss-root .lw-tile{flex:1;display:flex;flex-direction:column;gap:2px;min-width:0;padding:10px 12px;border-radius:16px;background:var(--surface)}
 #ss-root .lw-tile b{font-size:26px;font-weight:600;line-height:1.1;overflow-wrap:anywhere}
 #ss-root .lw-tile span{font-size:12px;color:var(--ink-2)}
-#ss-root .lw-tile.good,#ss-root .lw-tile.bad,#ss-root .lw-tile.wait{justify-content:center}
+#ss-root .lw-tile.good,#ss-root .lw-tile.bad,#ss-root .lw-tile.wait{flex:1.5;justify-content:center}
 #ss-root .lw-tile.good b,#ss-root .lw-tile.bad b,#ss-root .lw-tile.wait b{font-size:15px}
 #ss-root .lw-tile.good{background:var(--ok-soft)}#ss-root .lw-tile.good b,#ss-root .lw-tile.good span{color:var(--ok)}
 #ss-root .lw-tile.bad{background:var(--bad-soft)}#ss-root .lw-tile.bad b,#ss-root .lw-tile.bad span{color:var(--bad)}
