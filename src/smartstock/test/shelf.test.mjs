@@ -77,3 +77,5 @@ ok(sq.x>=0&&Math.abs(sq.s-108)<1e-9,'crop: padded box, centre square, inside the
 ok(counts2({apple:1,orange:2},L,{orange:1}).includes('Oranges 2, 1 spoiled')&&tiles2({steady:{orange:2},rot:{orange:1},log:[],now:1,got:1},L,1).includes('1 spoiled'),'spoiled count shows on camera and phone');
 ok(eventText({type:'spoiled',name:'orange',n:1},L)==='1 orange looks spoiled','spoiled event text');
 ok(readFileSync('public/models/freshness_cls.onnx').equals(readFileSync('ai/service/models/freshness_cls.onnx')),'browser and server use the same freshness model');
+ok(!counts2({apple:0,orange:2},L).includes('Apples')&&!tiles2({steady:{apple:0,orange:2},log:[],now:1,got:1},L,1).includes('Apples'),'a fruit that left the shelf is not listed');
+ok(counts2({apple:0,orange:0},L).includes('No fruit')&&tiles2({steady:{apple:0,orange:0},log:[],now:1,got:1},L,1).includes('No fruit'),'empty shelf says so');

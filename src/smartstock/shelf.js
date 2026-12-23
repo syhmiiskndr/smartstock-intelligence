@@ -66,7 +66,12 @@ export const logHtml = (D, L) => D.log.map((e) => row(e, L)).join('') || `<p cla
 
 // camera screen: steady counts over the video, and a banner for a fresh alert
 const bad = (rot, n, L) => (rot && Number(rot[n]) ? L(`, ${Number(rot[n])} spoiled`, `, ${Number(rot[n])} rosak`) : '');
-export const countsHtml = (steady, L, rot) => (steady ? Object.entries(steady).map(([n, v]) => `<span class="lw-pill${bad(rot, n, L) ? ' lw-rot' : ''}">${esc(label(n, L))} ${Number(v) || 0}${bad(rot, n, L)}</span>`).join('') : `<span class="lw-pill">${L('Counting…', 'Mengira…')}</span>`);
+export const countsHtml = (steady, L, rot) => {
+  const pill = (text, cls = '') => `<span class="lw-pill${cls}">${text}</span>`;
+  if (!steady) return pill(L('Counting…', 'Mengira…'));
+  // only fruit that is in the picture now
+  return Object.entries(steady).filter(([, v]) => Number(v) > 0).map(([n, v]) => pill(`${esc(label(n, L))} ${Number(v)}${bad(rot, n, L)}`, bad(rot, n, L) ? ' lw-rot' : '')).join('') || pill(L('No fruit', 'Tiada buah'));
+};
 export const bannerHtml = (ev, L) => (ev ? `<span class="lw-ban ${ev.type}">${esc(eventText(ev, L))}</span>` : '');
 
 // phone screen: three tiles (apples, oranges, status) from what the camera last sent; rs = { steady, log, now (camera clock), got (this clock) }
@@ -76,7 +81,10 @@ export function tilesHtml(rs, L, now = Date.now()) {
   const tile = (b, s, cls = '') => `<div class="lw-tile ${cls}"><b>${b}</b><span>${s}</span></div>`;
   const status = !fresh ? tile(L('No data', 'Tiada data'), L('Start detecting on the camera', 'Mulakan pengesanan pada kamera'), 'wait')
     : al ? tile(esc(eventText(al, L)), clock(al.at), 'bad') : tile(L('All good', 'Semua baik'), L('No alerts', 'Tiada amaran'), 'good');
-  return `<div class="lw-tiles">${['apple', 'orange'].map((k) => tile(num(k), label(k, L) + (fresh ? bad(rs.rot, k, L) : ''))).join('')}${status}</div>`;
+  // before data arrives both fruit show "–"; after that only fruit on the shelf now
+  const shown = ['apple', 'orange'].filter((k) => num(k) !== 0);
+  const fruit = shown.map((k) => tile(num(k), label(k, L) + (fresh ? bad(rs.rot, k, L) : ''))).join('') || tile(0, L('No fruit', 'Tiada buah'));
+  return `<div class="lw-tiles">${fruit}${status}</div>`;
 }
 export const lastHtml = (rs, L) => (rs && rs.log && rs.log[0] ? row(rs.log[0], L) : '');
 
