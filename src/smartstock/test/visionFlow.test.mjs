@@ -1,5 +1,5 @@
 // Fallback chain + recipe target check, with fakes for the AI service and the Worker. Run: node src/smartstock/test/visionFlow.test.mjs
-import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight, scanRow } from '../visionFlow.js';
+import { smartScan, targetCheck, targetMessage, fromBackup, askBackup, scaleWeight, scanRow, shopWeights, isMixed } from '../visionFlow.js';
 import { toScanResult } from '../aiClient.js';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
 const L=(en)=>en;
@@ -9,7 +9,13 @@ const claude={found:true,fruit:'banana',stage:'rotten',confidence:0.9,count:4,gr
 let backupCalls=0;
 const deps=(own,b=claude,conf=true)=>({aiConfigured:()=>conf,inspectPhoto:async()=>{if(own instanceof Error)throw own;return own},askBackup:async()=>{backupCalls++;return b}});
 
-let r=await smartScan('f',{deps:deps(svc([item()],{count:3,grams:360}))});
+let r=await smartScan('f',{deps:deps(svc([item({fruit:'orange'}),item({fruit:'orange',freshness:'rotten',needs_confirmation:true})],{count:2,grams:300}))});
+ok(r.source==='model'&&isMixed(r.fruits)&&backupCalls===0&&r.fruits.map(f=>f.state).join()==='fresh,check','mixed photo: per-fruit answer kept, backup not allowed to replace it');
+shopWeights(r,()=>210);
+ok(r.fruits.every(f=>f.g===210)&&r.weight.grams===300,'mixed photo: each row uses the shop piece weight');
+r=shopWeights({fruit:'apple',fruits:[],weight:{count:4,grams:720,low_g:560,high_g:920}},()=>137.5);
+ok(r.weight.grams===550&&r.weight.count===4,'one kind: total re-weighed with the shop piece weight');
+r=await smartScan('f',{deps:deps(svc([item()],{count:3,grams:360}))});
 ok(r.source==='model'&&!r.needs&&r.weight.grams===360&&backupCalls===0,'1. confident model answer: used as is, Claude not called');
 
 r=await smartScan('f',{expectedFruit:'banana',deps:deps(svc([item({needs_confirmation:true,reason:'low confidence'})]))});

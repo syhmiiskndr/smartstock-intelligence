@@ -105,7 +105,17 @@ export function toScanResult(json) {
   const it = items[0];
   if (!it) return { none: true, count: 0, ms: json.elapsed_ms, needsBackup: true };
   const flagged = items.find((x) => x.needs_confirmation); // any fruit that needs a worker check flags the whole photo
+  // one entry per detected box, for the box overlay and the mixed-fruit rows
+  const fruits = items.map((x) => ({
+    fruit: x.fruit,
+    n: Math.max(1, x.boxes_merged || 1),
+    state: x.needs_confirmation || x.boxes_merged > 1 ? 'check' : x.freshness === 'rotten' ? 'rotten' : 'fresh',
+    conf: Math.round((x.confidence || 0) * 100),
+    row: x.inspection_row || null,
+    box: [x.bbox.x1, x.bbox.y1, x.bbox.x2 - x.bbox.x1, x.bbox.y2 - x.bbox.y1],
+  }));
   return {
+    fruits, iw: json.image_width, ih: json.image_height,
     bad: it.freshness === 'rotten',
     conf: Math.round((it.confidence || 0) * 100),
     fruit: it.fruit,
