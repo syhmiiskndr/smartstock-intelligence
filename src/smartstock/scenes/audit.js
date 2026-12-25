@@ -2,6 +2,7 @@
    Data comes from the database function audit_feed(): stock movements, item / supplier / order / approval / rule changes
    and completed tasks. Managers only (enforced in the database, not just hidden here). */
 import { dayKey, fromKey, range } from '../auditRange.js';
+import { detail } from '../auditDetail.js';
 
 export default function auditScene(api) {
   const { S, L, esc, pn, P, sh, U, fq } = api;
@@ -25,17 +26,18 @@ export default function auditScene(api) {
   };
 
   /* one sentence per event, in the current language */
-  function text(e) {
+  function text(e, sum) {
     if (e.src === 'stock') {
       const n = pname(e), q = `${fq(Number(e.qty) || 0)} ${U(e.unit)}`;
-      return ({ usage: L(`used ${q} ${n}`, `guna ${q} ${n}`), receive: L(`received ${q} ${n}`, `terima ${q} ${n}`), waste: L(`reported waste: ${q} ${n}`, `lapor sisa: ${q} ${n}`),
-        adjust: L(`adjusted ${n} by ${q}`, `laras ${n} sebanyak ${q}`) })[e.type] || L(`${e.type}: ${q} ${n}`, `${e.type}: ${q} ${n}`);
+      const said = ({ usage: L(`used ${q} ${n}`, `guna ${q} ${n}`), receive: L(`received ${q} ${n}`, `terima ${q} ${n}`), waste: L(`reported waste: ${q} ${n}`, `lapor sisa: ${q} ${n}`),
+        adjust: L(`adjusted ${n} by ${q}`, `laras ${n} sebanyak ${q}`) })[e.type] || `${e.type}: ${q} ${n}`;
+      return said + (sum ? ` · ${sum}` : '');
     }
     if (e.src === 'task') return L(`completed task: ${e.title}`, `siap tugas: ${e.title}`);
     const ch = e.changes || {}, name = e.name || '', st = ch.status && ch.status.new, d = e.data || {};
     switch (e.table) {
       case 'products':
-        if (e.action === 'INSERT') return L(`added item ${name}`, `tambah item ${name}`);
+        if (e.action === 'INSERT') return L(`added item ${name}`, `tambah item ${name}`) + (sum ? ` · ${sum}` : '');
         if (ch.deleted_at && ch.deleted_at.new) return L(`removed item ${name}`, `buang item ${name}`);
         return L(`changed ${name}: ${diff(ch)}`, `ubah ${name}: ${diff(ch)}`);
       case 'vendors':
@@ -47,12 +49,13 @@ export default function auditScene(api) {
         return st ? L(`order PO #${e.id} is now ${st}`, `order PO #${e.id} kini ${st}`) : L(`changed order PO #${e.id}`, `ubah order PO #${e.id}`);
       case 'approvals': {
         const kind = d.kind === 'purchase_order' ? L('order', 'order') : d.kind === 'waste' ? L('waste', 'sisa') : (d.kind || '');
-        if (e.action === 'INSERT') return L(`requested approval: ${kind}`, `minta kelulusan: ${kind}`);
-        return st === 'approved' ? L(`approved ${kind} request`, `lulus permintaan ${kind}`) : st === 'rejected' ? L(`rejected ${kind} request${d.reason ? ': ' + d.reason : ''}`, `tolak permintaan ${kind}${d.reason ? ': ' + d.reason : ''}`)
-          : L(`updated ${kind} request`, `kemas kini permintaan ${kind}`);
+        if (e.action === 'INSERT') return L(`requested approval: ${kind} ${sum}`, `minta kelulusan: ${kind} ${sum}`);
+        const of = sum ? `: ${sum}` : '';
+        return st === 'approved' ? L(`approved ${kind} request${of}`, `lulus permintaan ${kind}${of}`) : st === 'rejected' ? L(`rejected ${kind} request${of}`, `tolak permintaan ${kind}${of}`)
+          : L(`updated ${kind} request${of}`, `kemas kini permintaan ${kind}${of}`);
       }
       case 'stock_in_requests':
-        if (e.action === 'INSERT') return L('requested to add stock', 'minta tambah stok');
+        if (e.action === 'INSERT') return L(`requested to add ${sum || 'stock'}`, `minta tambah ${sum || 'stok'}`);
         return st === 'approved' ? L('approved a stock-in request', 'lulus permintaan stok masuk') : st === 'rejected' ? L('rejected a stock-in request', 'tolak permintaan stok masuk') : L('updated a stock-in request', 'kemas kini permintaan stok masuk');
       case 'company_settings': return L(`changed rules: ${diff(ch)}`, `ubah tetapan: ${diff(ch)}`);
       default: return `${e.action} ${e.table}`;
@@ -64,7 +67,12 @@ export default function auditScene(api) {
   const loc = () => (S.lang === 'ms' ? 'ms-MY' : 'en-GB');
   const AREA = () => Object.fromEntries(GROUPS());
   const icon = (e) => e.src === 'task' ? ['✓', 'ok'] : e.src === 'stock' ? ({ receive: ['↓', 'ok'], waste: ['✕', 'bad'], usage: ['↑', ''] })[e.type] || ['±', ''] : [e.action === 'INSERT' ? '+' : '✎', ''];
-  const sentence = (e) => { const t = text(e); return t.charAt(0).toUpperCase() + t.slice(1); };
+  const cap = (t) => t.charAt(0).toUpperCase() + t.slice(1);
+  const ctx = () => ({ L, qty: (n) => fq(n),
+    product: (id) => { const p = P.find((x) => String(x.dbId) === String(id)); return p ? { name: pn(p), unit: U(p.unit) } : { name: '', unit: '' }; },
+    vendor: (id) => ((S.vendors || []).find((v) => String(v.id) === String(id)) || {}).name,
+    money: api.canFin() ? (n) => `RM ${Number(n).toFixed(2)}` : null,
+    date: (d) => new Date(d).toLocaleDateString(loc(), { day: 'numeric', month: 'short' }) });
 
   function audit() {
     const A = S.auditV || { rows: [], more: false, loading: true, filter: 'all', err: '' };
@@ -86,22 +94,24 @@ export default function auditScene(api) {
     const [w0] = range('week', sel);
     const strip = `<div class="au-strip">${[...Array(7)].map((_, i) => { const d = new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + i), c = cell(d); return `<button ${c.attrs}><span>${d.toLocaleDateString(loc(), { weekday: 'short' })}</span><i><em style="--v:${c.n ? Math.max(15, Math.round(100 * c.n / max)) : 0}%"></em></i><b>${d.getDate()}</b></button>`; }).join('')}</div>`;
 
-    // the same person doing the same thing again on the same day is one line with a count
-    const merged = [];
+    // identical events (same person, day, sentence and detail) are one line with a count
+    const merged = [], c0 = ctx();
     for (const e of rows) {
-      const at = new Date(e.at), t = sentence(e), key = `${dayKey(at)}|${e.who}|${t}`, last = merged[merged.length - 1];
-      if (last && last.key === key) last.n++; else merged.push({ e, at, t, key, n: 1 });
+      const at = new Date(e.at), d = detail(e, A.rows, c0), t = cap(text(e, d.sum)), key = `${dayKey(at)}|${e.who}|${t}|${d.list}`, last = merged[merged.length - 1];
+      if (last && last.key === key) last.n++; else merged.push({ e, at, t, key, list: d.list, n: 1 });
     }
     const limit = A.limit || 30;
     let lastDay = '';
-    const list = merged.slice(0, limit).map(({ e, at, t, n }) => {
+    const list = merged.slice(0, limit).map(({ e, at, t, n, list }) => {
       const k = dayKey(at), [ch, tone] = icon(e);
       const head = k !== lastDay ? `<h3 class="au-day">${esc(k === today ? L('Today', 'Hari ini') : at.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' }))}</h3>` : '';
       lastDay = k;
-      return `${head}<div class="au-row"><i class="au-ic ${tone}" aria-hidden="true">${ch}</i><div class="au-t"><b>${esc(t)}</b>${n > 1 ? `<em>×${n}</em>` : ''}<small>${AREA()[group(e)]} · ${esc(e.who)}</small></div><time>${hhmm(at)}</time></div>`;
+      const row = `<i class="au-ic ${tone}" aria-hidden="true">${ch}</i><span class="au-t"><b>${esc(t)}</b>${n > 1 ? `<em>×${n}</em>` : ''}<small>${AREA()[group(e)]} · ${esc(e.who)}</small></span><time>${hhmm(at)}</time>`;
+      if (!list.length) return `${head}<div class="au-row">${row}<i class="au-more"></i></div>`;
+      return `${head}<details class="au-item"><summary class="au-row">${row}<i class="au-more" aria-hidden="true">⌄</i></summary><dl>${list.map(([k2, v]) => `<div><dt>${esc(k2)}</dt><dd>${esc(v)}</dd></div>`).join('')}</dl></details>`;
     }).join('');
 
-    const csv = 'time,who,area,what\n' + rows.map((e) => [new Date(e.at).toISOString(), e.who, group(e), text(e)].map(csvCell).join(',')).join('\n');
+    const csv = 'time,who,area,what,detail\n' + rows.map((e) => { const d = detail(e, A.rows, c0); return [new Date(e.at).toISOString(), e.who, group(e), text(e, d.sum), d.list.map((x) => x.join(': ')).join('; ')].map(csvCell).join(','); }).join('\n');
     const periods = [['day', L('Day', 'Hari')], ['week', L('Week', 'Minggu')], ['month', L('Month', 'Bulan')]];
     return `${sh(L('Activity', 'Aktiviti'), `${rows.length} ${L(rows.length === 1 ? 'action' : 'actions', 'tindakan')}`)}
     <div class="au-bar"><div class="seg" role="group" aria-label="${L('Period', 'Tempoh')}">${periods.map(([k, t]) => `<button data-aperiod="${k}" aria-pressed="${period === k}">${t}</button>`).join('')}</div>
