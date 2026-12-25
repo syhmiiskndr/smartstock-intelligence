@@ -5,7 +5,7 @@ import './voice.css';
 import './skin.css';
 import MARKUP from './markup.js';
 import * as DB from './data.js';
-import { toItemUnit } from './stockRules.js';
+import { toItemUnit, receiveLine } from './stockRules.js';
 import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
@@ -167,6 +167,38 @@ export function mountVoiceApp(host, opts = {}) {
      fmErr('');ppDone(o.run(v),o.done)}}]});
    const f=$('#panel input');if(f)f.focus({preventScroll:true});
   }
+  /* receive an order: one tap when it all arrived, a short form when something differs */
+  function receiveSheet(o){
+   const p=prod(o.item);if(!p)return;
+   const u=U(p.unit),money=canFin()&&o.cost!=null,done=L('Order received. Stock updated.','Order diterima. Stok dikemas kini.');
+   const exp=p.shelf?DB.addDays(new Date().toLocaleDateString('en-CA'),p.shelf):'';
+   const head=`<div class="rc-head">${p.imgUrl?`<img src="${esc(p.imgUrl)}" alt="">`:''}<div><b>${esc(pn(p))}</b><span>${esc(o.sup||'')}</span></div></div>`;
+   const top={state:`PO #${o.no}`,persist:true};
+   const all=()=>ppDone(DB.receivePO(o.poId),done);
+   if(o.more){panel({...top,title:L(`Receive ${o.more+1} items?`,`Terima ${o.more+1} item?`),actions:[{label:L('All arrived','Semua sampai'),kind:'ok',fn:all}]});return} // shortcut: orders with several items cannot be edited yet; the app only creates one-item orders
+   panel({...top,html:`${head}<div class="rc-big">${fq(o.qty)} <small>${u}</small></div>
+    <p class="rc-sub">${[money?rm(o.qty*o.cost):'',exp?L(`expires ${dayStr(exp)}`,`luput ${dayStr(exp)}`):''].filter(Boolean).join(' · ')}</p><p class="lg-err fm-err" id="fm-err" role="alert"></p>`,
+    bigBtn:true,actions:[{label:L('All arrived','Semua sampai'),kind:'ok',fn:all},{label:L('Something is different','Ada yang berbeza'),kind:'rc-link',fn:form}]});
+   function form(){
+    const step=p.unit==='g'?100:1;
+    panel({...top,html:`<div class="fm rc">${head}
+      <label class="fm-f" for="rc-qty"><span>${L('Arrived','Sampai')} (${u})</span></label>
+      <div class="rc-step"><button type="button" data-step="-1" aria-label="${L('Less','Kurang')}">−</button><input id="rc-qty" type="number" inputmode="decimal" step="any" min="0" value="${esc(String(o.qty))}"><button type="button" data-step="1" aria-label="${L('More','Tambah')}">+</button></div>
+      <div class="rc-two">${money?FM('rc-cost',L(`RM per ${u}`,`RM setiap ${u}`),'number','',String(o.cost)):''}${FM('rc-exp',L('Expires','Luput'),'date','',exp)}</div>
+      <p class="rc-diff" id="rc-diff" aria-live="polite" hidden></p>
+      <p class="lg-err fm-err" id="fm-err" role="alert"></p></div>`,
+     actions:[{label:L('Add to stock','Masukkan stok'),kind:'ok',fn:()=>{
+      const line=readLine();if(!line){fmErr(L('Enter a quantity above 0 and a valid price.','Masukkan kuantiti lebih 0 dan harga yang sah.'));return}
+      fmErr('');ppDone(DB.receivePO(o.poId,[line]),done)}}]});
+    const q=$('#rc-qty'),btn=$('#panel .p-actions .btn.ok'),diff=$('#rc-diff');
+    const readLine=()=>receiveLine(p.dbId,{qty:q.value,cost:money?$('#fm-rc-cost').value:'',expiry:$('#fm-rc-exp').value});
+    const sync=()=>{const n=Number(q.value)||0,d=r2(o.qty-n);diff.hidden=!d;diff.textContent=d>0?L(`${fq(d)} ${u} short of the order`,`Kurang ${fq(d)} ${u} dari order`):L(`${fq(-d)} ${u} more than ordered`,`Lebih ${fq(-d)} ${u} dari order`);
+     btn.textContent=L(`Add ${fq(n)} ${u} to stock`,`Masukkan ${fq(n)} ${u}`)};
+    q.addEventListener('input',sync);
+    $$('#panel [data-step]').forEach(b=>b.addEventListener('click',()=>{q.value=String(Math.max(0,r2((Number(q.value)||0)+step*Number(b.dataset.step))));sync()}));
+    sync();
+   }
+  }
   function ppDone(pr,msg){
    return Promise.resolve(pr).then(rehydrate).then(()=>{hidePanel();notify('ok',msg,'')}).catch(e=>{
     const m=String(e&&e.message||e);if($('#fm-err'))fmErr(m);else notify('bad',L('Not saved','Tidak disimpan'),m)});
@@ -281,7 +313,7 @@ export function mountVoiceApp(host, opts = {}) {
      html:FM('name',L('Supplier name','Nama pembekal'),'text','',v0.name)+FM('contact',L('Contact person','Orang untuk dihubungi'),'text','',v0.contact)+FM('phone',L('Phone','Telefon'),'tel','',v0.phone)+FM('lead',L('Delivery time (days)','Masa penghantaran (hari)'),'number','',String(v0.lead)),
      check:v=>v.name?'':L('Enter the supplier name.','Masukkan nama pembekal.'),run:v=>DB.updateVendor(v0.id,v)});
    }else if(k==='recvpo'&&mgr){
-    ppDone(DB.receivePO(Number(arg)),L('Order received. Stock updated.','Order diterima. Stok dikemas kini.'));
+    const o=S.orders.find(x=>String(x.poId)===arg);if(o)receiveSheet(o);
    }else if(k==='cancelpo'&&mgr){
     panel({state:L('Cancel','Batal'),tone:'warn',title:L('Cancel this order?','Batalkan order ini?'),persist:true,
      actions:[{label:L('Keep','Kekal'),fn:hidePanel},{label:L('Cancel order','Batal order'),kind:'ok',fn:()=>ppDone(DB.cancelPO(Number(arg)),L('Order cancelled','Order dibatalkan'))}]});

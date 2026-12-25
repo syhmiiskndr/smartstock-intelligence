@@ -1005,3 +1005,20 @@
   #ss-root .au-strip i{display:flex;height:30px;align-items:flex-end}#ss-root .au-strip em{width:8px;border-radius:8px;background:var(--accent);height:var(--v)}
   #ss-root .au-strip b{font-size:15px;color:var(--ink)}
 }
+
+#ss-root .rc-head{display:flex;align-items:center;gap:12px;margin-top:10px}
+#ss-root .rc-head img{width:56px;height:56px;object-fit:contain;border-radius:50%;background:var(--surface-2);padding:6px}
+#ss-root .rc-head div{display:flex;flex-direction:column;min-width:0}#ss-root .rc-head b{font-size:18px}#ss-root .rc-head span{font-size:13px;color:var(--ink-2)}
+#ss-root .rc-big{font:700 48px/1 var(--font);letter-spacing:-.04em;margin-top:16px;text-align:center}#ss-root .rc-big small{font-size:18px;font-weight:500;color:var(--ink-2)}
+#ss-root .rc-sub{margin:6px 0 0;text-align:center;color:var(--ink-2)}
+#ss-root .p-actions .btn.rc-link{flex-basis:100%;background:none;box-shadow:none;border:0;color:var(--ink-2);text-decoration:underline;min-height:44px}
+#ss-root .fm.rc{max-height:min(56vh,460px)}
+#ss-root .rc-step{display:flex;align-items:center;gap:10px}
+#ss-root .rc-step button{flex:none;width:48px;height:48px;border-radius:50%;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:500 24px var(--font);cursor:pointer}
+#ss-root .rc-step input{flex:1;min-width:0;height:56px;border-radius:14px;border:1px solid var(--line);background:var(--surface-2);color:var(--ink);font:700 28px var(--font);text-align:center;outline:none}
+#ss-root .rc-step input:focus{border-color:#0A84FF;box-shadow:0 0 0 3px rgba(10,132,255,.25)}
+#ss-root .rc-two{display:flex;gap:10px}#ss-root .rc-two .fm-f{flex:1;min-width:0}
+#ss-root .rc-diff{margin:0;padding:10px 12px;border-radius:12px;background:rgba(255,179,64,.16);color:var(--ink);font-size:14px}
+/* receive sheet: tall enough to show the short-delivery note; primary action in the brand pink */
+#ss-root .panel:has(.rc-head){max-height:calc(100dvh - 160px - env(safe-area-inset-bottom,0px))}
+#ss-root .panel:has(.rc-head) .btn.ok{background:#FF3D8B;color:#fff}

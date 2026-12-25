@@ -271,7 +271,7 @@ export async function loadAll() {
   for (const o of poRows) {
     const it = (o.purchase_order_items || [])[0]; const pr = it && pid[it.product_id]; if (!pr) continue;
     orders.push({ no: o.po_id, poId: o.po_id, item: pr.id, qty: (o.purchase_order_items || []).reduce((s, i) => s + num(i.quantity), 0),
-      sup: (o.vendors && o.vendors.vendor_name) || pr.sup, step: o.status === 'received' ? 3 : 1, due: o.expected_date, done: o.status === 'received', more: (o.purchase_order_items || []).length - 1 });
+      sup: (o.vendors && o.vendors.vendor_name) || pr.sup, step: o.status === 'received' ? 3 : 1, due: o.expected_date, cost: it.unit_cost == null ? null : num(it.unit_cost), done: o.status === 'received', more: (o.purchase_order_items || []).length - 1 });
   }
   const alerts = alertRows.map((a) => ({ id: a.alert_id, type: a.alert_type, pid: String(a.product_id), t: a.created_at })).filter((a) => pid[a.pid] || products.find((p) => p.id === a.pid));
   const expired = { n: expRows.length, value: expRows.reduce((s, b) => s + num(b.current_quantity) * num(b.unit_cost), 0) };
@@ -342,7 +342,8 @@ const poItems = (p, q) => [{ product_id: p.dbId, quantity: q, unit_cost: p.cost 
 const needVendor = (p) => { if (!p.supId) throw new Error('Add a supplier first (People page).'); return p.supId; };
 export const requestPO = (p, q) => rpc('request_approval', { p_kind: 'purchase_order', p_payload: { vendor_id: needVendor(p), items: poItems(p, q), note: null } });
 export const createPO = (p, q) => rpc('create_purchase_order', { p_vendor: needVendor(p), p_items: poItems(p, q), p_note: null });
-export const receivePO = (id) => rpc('receive_purchase_order', { p_po: id });
+// p_lines is only sent when something differs, so "all arrived" also works before 0019 is run
+export const receivePO = (id, lines) => rpc('receive_purchase_order', lines ? { p_po: id, p_lines: lines } : { p_po: id });
 export const cancelPO = (id) => rpc('cancel_purchase_order', { p_po: id });
 
 /* ---- stock count and alerts ---- */

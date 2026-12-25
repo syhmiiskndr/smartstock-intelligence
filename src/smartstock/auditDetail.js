@@ -17,9 +17,20 @@ export function detail(e, rows, ctx) {
 
   if (e.src === 'stock') {
     if (!('batch' in e)) return { sum, list };
-    if (e.type === 'receive') { supplier(e.vendor); if (e.vendor) sum = e.vendor; }
+    if (e.type === 'receive') {
+      supplier(e.vendor); if (e.vendor) sum = e.vendor;
+      const po = /^PO #\d+, ordered ([\d.]+)$/.exec(e.note || '');
+      const diff = po ? +(Number(e.qty) - Number(po[1])).toFixed(3) : 0;
+      if (diff) {
+        const by = amount(Math.abs(diff), e.pid, e.unit);
+        const said = diff < 0 ? L(`${by} short`, `kurang ${by}`) : L(`${by} extra`, `lebih ${by}`);
+        add(L('Ordered', 'Diorder'), amount(po[1], e.pid, e.unit));
+        add(L('Difference', 'Beza'), said);
+        sum = sum ? `${sum} · ${said}` : said;
+      }
+    }
     batch(e);
-    add(L('Note', 'Nota'), e.note === 'opening stock' ? L('Opening stock of a new item', 'Stok awal item baru') : e.note);
+    add(L('Note', 'Nota'), e.note === 'opening stock' ? L('Opening stock of a new item', 'Stok awal item baru') : e.note && e.note.replace(/^(PO #\d+), ordered [\d.]+$/, '$1'));
   } else if (e.table === 'products' && e.action === 'INSERT') {
     const o = rows.find((r) => r.src === 'stock' && r.note === 'opening stock' && String(r.pid) === String(e.id));
     if (o) { sum = amount(o.qty, o.pid, o.unit); supplier(o.vendor); add(L('Opening stock', 'Stok awal'), sum); batch(o); }
