@@ -125,7 +125,7 @@ export default function homeScene(api) {
     <section class="pl-kpis" aria-label="${L('Today at a glance','Hari ini sekilas pandang')}">${kpis}</section>
    </div>
    <section class="pl-tasks">${taskList()}</section>
-   <p class="demo-note">${fin?'':L('Costs and values are hidden for your role. The owner can allow them in Rules. ','Kos dan nilai disembunyikan untuk peranan anda. Pemilik boleh benarkan dalam Tetapan. ')}${L('All figures are sample data for demonstration.','Semua nombor ialah data contoh untuk demo.')}</p></div>`;
+   <p class="demo-note">${fin?'':L('Costs and values are hidden for your role. The owner can allow them in Rules. ','Kos dan nilai disembunyikan untuk peranan anda. Pemilik boleh benarkan dalam Tetapan. ')}${S.me&&S.me.isDemo?L('Demo company: includes sample data.','Syarikat demo: ada data contoh.'):''}</p></div>`;
   }
 
   return { home:()=>S.role==='staff'?homeStaff():homePulse() };

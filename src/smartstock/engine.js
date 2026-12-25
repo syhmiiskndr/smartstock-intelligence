@@ -5,6 +5,7 @@ import './voice.css';
 import './skin.css';
 import MARKUP from './markup.js';
 import * as DB from './data.js';
+import { toItemUnit } from './stockRules.js';
 import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
@@ -83,7 +84,7 @@ export function mountVoiceApp(host, opts = {}) {
   const L=(en,ms)=>S.lang==='ms'?ms:en;
   const pn=p=>L(p.en,p.name);
   const U=u=>u==='biji'?L('pcs','biji'):u;
-  const uw=u=>S.lang==='ms'?{kg:'kilo',L:'liter',biji:'biji'}[u]:{kg:'kg',L:'litres',biji:'pieces'}[u];
+  const uw=u=>S.lang==='ms'?{kg:'kilo',g:'gram',L:'liter',biji:'biji'}[u]:{kg:'kg',g:'grams',L:'litres',biji:'pieces'}[u];
   const IOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
   const S=store.S||(store.S=(()=>{
   const S={
@@ -111,6 +112,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function applyData(d){
    P.length=0;P.push(...d.products);
+   P.forEach(p=>{p.sup=p.sup||L('No supplier yet','Belum ada pembekal')});
    Object.assign(S,{daily:d.daily,use:d.use,series:d.series,moves:d.moves,waste:d.waste,requests:d.requests,orders:d.orders,tasks:d.tasks||[],live:true,me:d.me,team:d.team,vendors:d.vendors,expired:d.expired});
    Object.assign(S.rules,d.rules);
    if(!P.some(p=>p.id===S.pl.sel)){S.pl.sel=P[0]?P[0].id:null;S.pl.used={}}
@@ -227,7 +229,7 @@ export function mountVoiceApp(host, opts = {}) {
      html:FM('name',L('Item name','Nama item'),'text','Epal Fuji')+FMS('unit',L('Unit','Unit'),[['kg','kg'],['g','g'],['pcs',L('pieces','biji')]])
       +FM('reorder',L('Reorder level (alert below this)','Paras susun semula (amaran di bawah ini)'),'number','10')+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','7')
       +imagePickerHtml(L)
-      +FM('price',L('Selling price (RM)','Harga jualan (RM)'),'number','')+FM('stock',L('Opening stock (optional)','Stok permulaan (pilihan)'),'number','')+FM('cost',L('Cost per unit, RM (optional)','Kos seunit, RM (pilihan)'),'number','')
+      +FM('price',L('Selling price per unit (RM)','Harga jualan seunit (RM)'),'number','')+FM('stock',L('Opening stock (optional)','Stok permulaan (pilihan)'),'number','')+FM('cost',L('Cost per unit, RM (optional)','Kos seunit, RM (pilihan)'),'number','')
       +FMS('vendor',L('Supplier (optional)','Pembekal (pilihan)'),[['','-'],...(S.vendors||[]).map(v=>[v.id,v.name])]),
      check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):(Number(v.shelf)<0||Number(v.stock)<0?L('Numbers cannot be negative.','Nombor tidak boleh negatif.'):''),run:v=>DB.addProduct(v)});
     wireImagePicker($('#panel .fm-img'),()=>$('#fm-name').value,L);
@@ -268,8 +270,9 @@ export function mountVoiceApp(host, opts = {}) {
    }else if(k==='editprod'&&mgr){
     const p=prod(arg);if(!p)return;
     fmPanel({state:L('Edit item','Edit item'),title:pn(p),cta:L('Save','Simpan'),done:L('Item updated','Item dikemas kini'),
-     html:FM('name',L('Item name','Nama item'),'text','',p.name)+FMS('unit',L('Unit','Unit'),[['kg','kg'],['g','g'],['pcs',L('pieces','biji')]],p.unit==='biji'?'pcs':'kg')
-      +FM('reorder',L('Reorder level','Paras susun semula'),'number','',String(p.reorder))+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','',p.shelf?String(p.shelf):'')+imagePickerHtml(L),
+     html:FM('name',L('Item name','Nama item'),'text','',p.name)+FMS('unit',L('Unit','Unit'),[['kg','kg'],['g','g'],['pcs',L('pieces','biji')]],p.unit==='biji'?'pcs':p.unit)
+      +FM('reorder',L('Reorder level','Paras susun semula'),'number','',String(p.reorder))+FM('shelf',L('Shelf life (days)','Hayat simpanan (hari)'),'number','',p.shelf?String(p.shelf):'')
+      +FM('price',L(`Selling price per ${U(p.unit)} (RM)`,`Harga jualan setiap ${U(p.unit)} (RM)`),'number','',p.price?String(p.price):'')+imagePickerHtml(L),
      check:v=>v.name?'':L('Enter the item name.','Masukkan nama item.'),run:v=>DB.updateProduct(p.dbId,v,p.img)});
     wireImagePicker($('#panel .fm-img'),()=>$('#fm-name').value,L,p.imgUrl);
    }else if(k==='editsup'&&mgr){
@@ -387,7 +390,7 @@ export function mountVoiceApp(host, opts = {}) {
    plRaf=requestAnimationFrame(step);
   }
   function plToast(msg){S.pl.toast=msg;clearTimeout(plTt);plTt=setTimeout(()=>{S.pl.toast='';plPatch()},2600)}
-  function pulseOrder(id){const p=prod(id);if(!p||S.orders.some(o=>o.item===id&&!o.done))return false;newPO({item:id,qty:suggest(p)});log(orderSay(p),L('Order','Order'),L('Done','Dilaksana'));return true}
+  function pulseOrder(id){const p=prod(id);if(!p||S.orders.some(o=>o.item===id&&!o.done))return false;if(S.live&&!p.supId){startDraft('order',id,suggest(p),null,orderSay(p));return false}newPO({item:id,qty:suggest(p)});log(orderSay(p),L('Order','Order'),L('Done','Dilaksana'));return true}
   function pulseUse(id){const p=prod(id);if(!p||S.pl.used[id])return false;S.pl.used[id]=true;log(`Use ${p.en||p.name} first`,L('Use first','Guna dahulu'),L('Done','Dilaksana'));return true}
   function plAct(k,id,el){
    const PL=S.pl;
@@ -728,7 +731,7 @@ export function mountVoiceApp(host, opts = {}) {
 
   /* ---- guided actions: ask only for what is missing, validate, confirm ---- */
   const TITLES=()=>({usage:L('Use what?','Guna apa?'),receive:L('Receive what?','Terima apa?'),order:L('Order what?','Order apa?'),waste:L('Waste what?','Buang apa?')});
-  const QOPT=(t,p)=>p.unit==='biji'?[10,30,60]:t==='order'?[10,20,50]:[.5,1,2,5];
+  const QOPT=(t,p)=>p.unit==='g'?[100,250,500,1000]:p.unit==='biji'?[10,30,60]:t==='order'?[10,20,50]:[.5,1,2,5];
   const VERB=()=>({usage:L('Use','Guna'),receive:L('Receive','Terima'),order:'Order',waste:L('Waste','Buang')});
   function startDraft(type,item,qty,u,said){S.draft={type,item,qty,u,said};advance()}
   /* Scan card, one tap: save the scan and let the database write it off if its rules allow (spoiled, confident, under the kg limit).
@@ -761,12 +764,15 @@ export function mountVoiceApp(host, opts = {}) {
    const d=S.draft;if(!d)return;
    if(!d.item){d.awaiting='item';return panel({state:L('Question','Tanya'),tone:'warn',said:d.said,title:TITLES()[d.type],chips:P.map(p=>({label:pn(p),fn:()=>{d.item=p.id;advance()}})),persist:true})}
    const p=prod(d.item);
+   const inUnit=toItemUnit(d.qty,d.u,p.unit);if(d.qty!=null&&inUnit!=null){d.qty=inUnit;d.u=p.unit}
    if(d.u&&d.u!==p.unit){S.draft=null;return panel({state:L('Unit mismatch','Unit tak sepadan'),tone:'bad',title:L(`${pn(p)} is measured in ${U(p.unit)}, not ${U(d.u)}.`,`${pn(p)} diukur dalam ${U(p.unit)}, bukan ${U(d.u)}.`),chips:[{label:L('Try again','Cuba lagi'),say:`${VERB()[d.type]} 2 ${uw(p.unit)} ${pn(p).toLowerCase()}`}],ttl:7000})}
    if(d.qty==null){d.awaiting='qty';return panel({state:L('Question','Tanya'),tone:'warn',said:d.said,title:L(`How many ${U(p.unit)} of ${pn(p).toLowerCase()}?`,`Berapa ${U(p.unit)} ${pn(p).toLowerCase()}?`),chips:QOPT(d.type,p).map(n=>({label:`${n} ${U(p.unit)}`,fn:()=>{d.qty=n;advance()}})),persist:true})}
+   if(d.type==='order'&&S.live&&!p.supId){const vs=S.vendors||[];
+    return panel({state:L('Question','Tanya'),tone:'warn',said:d.said,title:vs.length?L(`Who do you buy ${pn(p).toLowerCase()} from?`,`${pn(p)} dibeli daripada siapa?`):L('Add a supplier first (People page).','Tambah pembekal dahulu (page Orang).'),
+     chips:vs.map(v=>({label:v.name,fn:()=>{p.supId=v.id;p.sup=v.name;advance()}})),persist:true})}
    const q=d.qty;
    if(q<=0){S.draft=null;return panel({state:L('Invalid','Tidak sah'),tone:'bad',title:L('Quantity must be above zero.','Kuantiti mesti lebih daripada sifar.'),ttl:4000})}
    if((d.type==='usage'||d.type==='waste')&&q>p.qty){S.draft=null;log(d.said||'',VERB()[d.type],L('Rejected (not enough stock)','Ditolak (stok tak cukup)'));return panel({state:L('Checked by system','Disemak sistem'),tone:'bad',title:L(`Only ${fq(p.qty)} ${U(p.unit)} of ${pn(p).toLowerCase()} in stock.`,`Stok ${pn(p).toLowerCase()} cuma ${fq(p.qty)} ${U(p.unit)}.`),body:L('The system does not allow a negative balance.','Sistem tak benarkan baki jadi negatif.'),chips:[{label:`${fq(p.qty)} ${U(p.unit)}`,fn:()=>{startDraft(d.type,d.item,p.qty)}}],ttl:9000})}
-   if(d.type==='receive'&&p.qty+q>p.cap){S.draft=null;return panel({state:L('Checked by system','Disemak sistem'),tone:'bad',title:L(`Exceeds ${pn(p).toLowerCase()} capacity (${p.cap} ${U(p.unit)}).`,`Melebihi kapasiti ${pn(p).toLowerCase()} (${p.cap} ${U(p.unit)}).`),ttl:7000})}
    d.awaiting='confirm';
    if(!S.rules.confirm&&(d.type==='usage'||d.type==='receive'))return commit();
    const amt=q*p.cost, sign=d.type==='receive'?'+':d.type==='order'?'':'−';
@@ -897,7 +903,7 @@ export function mountVoiceApp(host, opts = {}) {
   function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset();D.rot.reset();D.pend.clear();clearInterval(D.pt);D.pt=null}
   /* auto-deduct: a take waits 15 s (a put-back cancels it), then the weight of the pieces leaves the stock; kg items use the piece weight set in products.unit_grams */
   const fruitProduct=name=>P.find(p=>new RegExp(name==='apple'?'\\b(apple|epal)\\b':'\\b(orange|oren)\\b','i').test(p.en+' '+p.name));
-  const pieceQty=(p,n)=>p.unit==='kg'?r2((p.unitGrams||0)*n/1000):n;
+  const pieceQty=(p,n)=>p.unit==='kg'?r2((p.unitGrams||0)*n/1000):p.unit==='g'?(p.unitGrams||0)*n:n;
   function paintPend(){
    const el=stage.querySelector('#lw-pend');if(!el)return;
    el.innerHTML=pendHtml(S.watch.det.pend.list().map(t=>{const p=fruitProduct(t.name);return {...t,note:p&&pieceQty(p,t.n)>0?'-'+fqx(pieceQty(p,t.n))+' '+U(p.unit):L('set piece weight','tetapkan berat sebiji')}}),Date.now(),L);
@@ -1148,11 +1154,10 @@ export function mountVoiceApp(host, opts = {}) {
   track(document,'pointermove',anScrub);track(document,'pointerdown',anScrub);
   track(document,'pointerdown',e=>{if(e.pointerType!=='touch')return;moveTip(e);clearTimeout(tipT);tipT=setTimeout(()=>tip.classList.remove('on'),2600)}); // no hover on a phone, so a tap shows it
 
-  /* movements, history, batches (deterministic sample data) */
+  /* movements and history */
   function addMove(p,type,q){S.moves.unshift({p:p.id,type,q,t:hhmm(new Date()),who:who()})}
   const hist=p=>series('usage',14,{cat:p.id});
-  function batches(p){const a=r2(p.qty*.4),b=r2(p.qty-a),k=p.id.slice(0,2).toUpperCase(),far=p.exp<=3?4:14;
-   return [{id:`B-${k}-204`,rec:-3,exp:p.exp,qty:a},{id:`B-${k}-205`,rec:-1,exp:p.exp+far,qty:b}]}
+  const dayStr=iso=>new Date(iso+'T00:00:00').toLocaleDateString(S.lang==='ms'?'ms-MY':'en-GB',{day:'2-digit',month:'short'});
 
   /* drawer */
   function openDetail(id){S.drawer=id;drawDrawer();$('#drawer').classList.add('open');hidePanel()}
@@ -1186,7 +1191,7 @@ export function mountVoiceApp(host, opts = {}) {
     if(S.live){acts.push({label:L('Receive stock','Terima stok'),kind:'ok',fn:()=>{hidePanel();ppAct('recvpo:'+o.poId)}},{label:L('Cancel order','Batal order'),fn:()=>{hidePanel();ppAct('cancelpo:'+o.poId)}})}
     else if(o.step===3)acts.push({label:L('Receive stock','Terima stok'),kind:'ok',fn:()=>{hidePanel();speakSim(`${L('Receive','Terima')} ${fq(o.qty)} ${uw(p.unit)} ${pn(p).toLowerCase()}`)}});
    }
-   panel({state:`PO #${o.no}`,title:`${fq(o.qty)} ${U(p.unit)} ${pn(p)}`,body:o.done?`${o.sup} · ${L('Received','Diterima')}`:o.sup,persist:true,
+   panel({state:`PO #${o.no}`,title:`${fq(o.qty)} ${U(p.unit)} ${pn(p)}`,body:o.done?`${o.sup} · ${L('Received','Diterima')}`:o.due?`${o.sup} · ${L('expected','dijangka')} ${dayStr(o.due)}`:o.sup,persist:true,
     html:`<div class="steps">${st.map((s,i)=>`<div class="st ${i<=cur?'on':''}"><i></i>${s}</div>`).join('')}</div>`,actions:acts});
   }
   track(document,'click',e=>{const b=e.target.closest('[data-po]');if(b)poSheet(S.orders[+b.dataset.po])});
@@ -1278,7 +1283,7 @@ export function mountVoiceApp(host, opts = {}) {
 
   /* ================= Apple ecosystem layer ================= */
   const ringMetrics=p=>{const cover=p.qty/p.avg;return [
-   {k:'stock',v:clamp(p.qty/p.cap*100,3,100),crit:p.qty<=p.reorder,label:L('Stock','Stok'),val:`${fq(p.qty)} / ${p.cap} ${U(p.unit)}`},
+   {k:'stock',v:clamp(p.qty/p.cap*100,3,100),crit:p.qty<=p.reorder,label:L('Stock','Stok'),val:`${fq(p.qty)} ${U(p.unit)}`},
    {k:'fresh',v:p.exp>=14?100:clamp(p.exp/14*100,3,100),crit:p.exp<=3,label:L('Freshness','Kesegaran'),val:p.exp>=14?L('Good','Baik'):`${p.exp} ${L('days','hari')}`},
    {k:'cover',v:clamp(cover/5*100,3,100),crit:cover<1,label:L('Cover','Tempoh'),val:eta(p)}]};
   function ringSet(vals,s,sw,delay=0){
@@ -1305,16 +1310,17 @@ export function mountVoiceApp(host, opts = {}) {
    const h=hist(p),mx=Math.max(...h,.01)*1.15,W=420,H=90,bw=22,gap=(W-bw*14)/13;
    const bars=h.map((v,i)=>{const bh=v/mx*H,x=i*(bw+gap),d=i===13?L('Today','Hari ini'):dateStr(i-13);return `<rect x="${x}" y="${H-bh}" width="${bw}" height="${bh}" rx="7" fill="${i===13?'var(--accent)':'var(--accent-soft)'}" data-tip="${d}: ${fq(v)} ${U(p.unit)}"/>`}).join('');
    const ay=H-p.avg/mx*H;
-   const bt=batches(p).map(b=>`<tr><td>${b.id}</td><td>${dateStr(b.rec)}</td><td><span class="pill ${b.exp<=3?'warn':''}">${dateStr(b.exp)}</span></td><td style="text-align:right">${fq(b.qty)} ${U(p.unit)}</td></tr>`).join('');
+   const soonDay=DB.addDays(new Date().toLocaleDateString('en-CA'),S.rules.expDays||3);
+   const bt=(p.batches||[]).map(b=>`<tr><td>${esc(b.id)}${b.sup?`<small style="display:block;color:var(--ink-2)">${esc(b.sup)}</small>`:''}</td><td>${dayStr(b.rec)}</td><td>${b.exp?`<span class="pill ${b.exp<=soonDay?'warn':''}">${dayStr(b.exp)}</span>`:'-'}</td><td style="text-align:right">${fq(b.qty)} ${U(p.unit)}${canFin()&&b.cost!=null?`<small style="display:block;color:var(--ink-2)">${rm(b.cost)}/${U(p.unit)}</small>`:''}</td></tr>`).join('');
    const mv=S.moves.filter(x=>x.p===p.id).slice(0,5).map(x=>`<div><i class="${x.type==='receive'?'up':'dn'}">${ic(x.type==='receive'?'up':'down',15)}</i><span>${{usage:L('Used','Digunakan'),receive:L('Received','Diterima'),waste:L('Wasted','Dibuang')}[x.type]} ${fq(x.q)} ${U(p.unit)}<br><small>${esc(x.who)}</small></span><small>${esc(x.t)}</small></div>`).join('')||`<p class="p-body">${L('No movements yet.','Belum ada pergerakan.')}</p>`;
    const act=[{l:L(`Use 1 ${U(p.unit)}`,`Guna 1 ${U(p.unit)}`),s:`${L('Use','Guna')} 1 ${uw(p.unit)} ${n}`},{l:L(`Receive 10 ${U(p.unit)}`,`Terima 10 ${U(p.unit)}`),s:`${L('Receive','Terima')} 10 ${uw(p.unit)} ${n}`},...(S.role==='admin'?[{l:`Order ${suggest(p)} ${U(p.unit)}`,s:orderSay(p)}]:[])];
    $('#drawer').innerHTML=`<div class="dr-top"><div><span class="pill ${tone}">${low?L('Low stock','Stok rendah'):p.exp<=3?L('Expiring soon','Hampir luput'):L('Healthy','Baik')}</span><h2>${pn(p)}</h2></div><button class="p-x" data-dclose="1" aria-label="${L('Close','Tutup')}">${ic('x',16)}</button></div>
-   <div class="dr-hero"><div class="dr-big"><b>${fq(p.qty)}</b><small>${U(p.unit)} ${L('of','daripada')} ${p.cap}</small></div><span class="lvbar lg ${tone}"><i style="--w:${clamp(p.qty/p.cap*100,3,100).toFixed(1)}%"></i><u style="left:${clamp(p.reorder/p.cap*100,0,100).toFixed(1)}%"></u></span>
+   <div class="dr-hero"><div class="dr-big"><b>${fq(p.qty)}</b><small>${U(p.unit)}${p.reorder?' · '+L(`reorder at ${fq(p.reorder)}`,`susun semula pada ${fq(p.reorder)}`):''}</small></div><span class="lvbar lg ${tone}"><i style="--w:${clamp(p.qty/p.cap*100,3,100).toFixed(1)}%"></i><u style="left:${clamp(p.reorder/p.cap*100,0,100).toFixed(1)}%"></u></span>
     <div class="dr-leg">${m.slice(1).map(r=>`<div><b${r.crit?' style="color:var(--r-crit)"':''}>${r.val}</b>${r.label}</div>`).join('')}</div></div>
-   <div class="facts" style="margin-top:16px"><div><b>${p.sup}</b><span>${L('supplier','pembekal')}</span></div>${canFin()?`<div><b>${rm(p.qty*p.cost)}</b><span>${L('value','nilai')}</span></div><div><b>${rm(p.cost)}/${U(p.unit)}</b><span>${L('unit cost','kos seunit')}</span></div>`:''}</div>
+   <div class="facts" style="margin-top:16px"><div><b>${esc(p.sup)}</b><span>${L('supplier','pembekal')}</span></div><div><b>${p.shelf?`${p.shelf} ${L('days','hari')}`:'-'}</b><span>${L('shelf life','hayat simpanan')}</span></div><div><b>${p.price?`${rm(p.price)}/${U(p.unit)}`:'-'}</b><span>${L('selling price','harga jualan')}</span></div>${canFin()?`<div><b>${p.cost?`${rm(p.cost)}/${U(p.unit)}`:'-'}</b><span>${L('unit cost','kos seunit')}</span></div><div><b>${p.cost?rm(p.qty*p.cost):'-'}</b><span>${L('value','nilai')}</span></div>`:''}</div>
    <div class="dr-h">${L('Usage, last 14 days','Penggunaan, 14 hari lalu')}</div>
-   <svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Usage chart','Carta penggunaan')}"><line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="var(--ink-2)" stroke-dasharray="3 5" opacity=".6"/>${bars}</svg>
-   <div class="dr-h">${L('Batches','Kelompok')}</div><div class="tblwrap"><table class="tbl"><thead><tr><th>${L('Batch','Kelompok')}</th><th>${L('Received','Diterima')}</th><th>${L('Expires','Luput')}</th><th style="text-align:right">${L('Qty','Kuantiti')}</th></tr></thead><tbody>${bt}</tbody></table></div>
+   ${h.some(v=>v>0)?`<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="${L('Usage chart','Carta penggunaan')}"><line x1="0" x2="${W}" y1="${ay}" y2="${ay}" stroke="var(--ink-2)" stroke-dasharray="3 5" opacity=".6"/>${bars}</svg>`:`<p class="meta">${L('No usage recorded yet.','Belum ada penggunaan direkod.')}</p>`}
+   <div class="dr-h">${L('Batches','Kelompok')}</div><div class="tblwrap"><table class="tbl"><thead><tr><th>${L('Batch','Kelompok')}</th><th>${L('Received','Diterima')}</th><th>${L('Expires','Luput')}</th><th style="text-align:right">${L('Qty','Kuantiti')}</th></tr></thead><tbody>${bt||`<tr><td colspan="4">${L('No stock in hand.','Tiada stok.')}</td></tr>`}</tbody></table></div>
    <div class="dr-h">${L('Recent movements','Pergerakan terkini')}</div><div class="mv">${mv}</div>
    <div class="dr-h">${L('Say or tap','Sebut atau tekan')}</div><div class="p-chips" style="margin-top:0">${act.map(a=>`<button class="chip" data-dsay="${esc(a.s)}">${esc(a.l)}</button>`).join('')}</div>`;
   }

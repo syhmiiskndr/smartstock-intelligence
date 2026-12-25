@@ -124,7 +124,7 @@ export default function analyticsScene(api) {
    const bars=u.slice(-30),bm=Math.max(...bars,.01),bw=300/bars.length,bp=bars.lastIndexOf(Math.max(...bars));
    const svg=`<svg class="an-fbars" viewBox="0 0 300 64" preserveAspectRatio="none" role="img" aria-label="${L('Daily usage','Penggunaan harian')}">${bars.map((v,i)=>`<rect x="${(i*bw+bw*.14).toFixed(1)}" y="${(62-v/bm*58).toFixed(1)}" width="${(bw*.72).toFixed(1)}" height="${Math.max(v/bm*58,1).toFixed(1)}" rx="2" fill="var(--accent)" opacity="${i===bp?1:.45}"/>`).join('')}</svg>`;
    const tile=(k,v)=>`<div class="an-ft"><span>${k}</span><b>${v}</b></div>`;
-   const say=L(`Order ${need} kg ${p.en.toLowerCase()}`,`Order ${need} kilo ${p.name.toLowerCase()}`);
+   const say=L(`Order ${need} ${{g:'grams',biji:'pieces'}[p.unit]||'kg'} ${p.en.toLowerCase()}`,`Order ${need} ${{g:'gram',biji:'biji'}[p.unit]||'kilo'} ${p.name.toLowerCase()}`);
    return `<div class="w an-full an-focus"><div class="an-fh"><span class="cap">${esc(pn(p))} · ${L('last','')} ${n} ${L('days','hari')}</span><button class="tbtn" data-an-cat="${p.id}" aria-pressed="true">${L('Show all items','Semua item')} ${ic('x',13)}</button></div>
     ${svg}
     <div class="an-fts">${tile(L('Average a day','Purata sehari'),`${fq(avg)} ${U(p.unit)}`)}${tile(L('Busiest day','Hari tersibuk'),`${fq(u[pk])} ${U(p.unit)} · ${dateStr(pk-(obs-1))}`)}${tile(L('Used on','Digunakan pada'),`${used} ${L('of','daripada')} ${obs} ${L('days','hari')}`)}${tile(L('Trend','Trend'),`${trend>=0?'+':''}${trend}%`)}</div>
