@@ -40,13 +40,14 @@ export async function currentUser() {
   return data.session ? data.session.user : null;
 }
 
+import { usualSuppliers } from './stockRules.js';
 // Malay name -> English name for the UI's two-language labels
 const FRUIT_EN = {
   'epal fuji': 'Fuji apple', 'oren sunkist': 'Sunkist orange', 'pisang berangan': 'Banana', tembikai: 'Watermelon',
   betik: 'Papaya', 'mangga harumanis': 'Harumanis mango', 'anggur merah': 'Red grapes', strawberi: 'Strawberry',
   nanas: 'Pineapple', 'jambu batu': 'Guava',
 };
-const UNIT = { kg: 'kg', g: 'kg', pcs: 'biji' };
+const UNIT = { kg: 'kg', g: 'g', pcs: 'biji' };
 const day0 = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x; };
 const dayDiff = (a, b) => Math.round((day0(a) - day0(b)) / 864e5);
 export const addDays = (key, n) => { const [y, m, d] = key.split('-').map(Number); return new Date(Date.UTC(y, m - 1, d + n)).toISOString().slice(0, 10); };
@@ -109,11 +110,11 @@ export async function loadAll() {
   try { await supabase.rpc('generate_tasks'); } catch (e) { /* ignore */ }
   const todayISO = new Date().toISOString().slice(0, 10);
   const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ, mlQ, gramsQ] = await Promise.all([
+  const [profiles, companies, overview, batches, txs, wastes, settings, vendors, alertsQ, approvalsQ, stockInQ, posQ, expiredQ, forecastsQ, dailyQ, tasksQ, mlQ, gramsQ, deliveredQ] = await Promise.all([
     supabase.from('profiles').select('user_id, full_name, role, company_id, is_active, email'),
     supabase.from('companies').select('*'),
     supabase.from('product_overview').select('*').order('product_name'),
-    supabase.from('batches').select('product_id, vendor_id, unit_cost, current_quantity, received_date, vendors(vendor_name)')
+    supabase.from('batches').select('product_id, vendor_id, unit_cost, current_quantity, received_date, expiry_date, batch_number, vendors(vendor_name)')
       .eq('status', 'active').is('deleted_at', null).order('received_date', { ascending: false }),
     supabase.from('stock_transactions')
       .select('batch_id, user_id, transaction_type, quantity_change, created_at, batches(product_id, unit_cost)')
@@ -135,6 +136,9 @@ export async function loadAll() {
     supabase.from('demand_predictions').select('product_id, origin, day, qty').gte('day', todayISO),
     // what one piece weighs (products.unit_grams, 0014); Live Watch needs it to turn "took 1 apple" into kg
     supabase.from('products').select('product_id, unit_grams').not('unit_grams', 'is', null),
+    // who delivered each item before, used-up batches included, so an empty shelf keeps its supplier
+    supabase.from('batches').select('product_id, vendor_id, received_date').not('vendor_id', 'is', null).is('deleted_at', null)
+      .order('received_date', { ascending: false }).limit(1000),
   ]);
   const prof = orThrow(profiles), comp = orThrow(companies), ov = orThrow(overview), bat = orThrow(batches),
     tx = orThrow(txs), ws = orThrow(wastes), vend = orThrow(vendors);
@@ -145,21 +149,17 @@ export async function loadAll() {
   CID = meRow.company_id;
   const names = Object.fromEntries(prof.map((p) => [p.user_id, p.full_name || '']));
 
-  // per product: weighted average cost and the usual supplier from active batches
+  // per product: weighted average cost and the batches still usable
   const agg = {};
+  const todayKey = new Date().toLocaleDateString('en-CA');
   for (const b of bat) {
-    const a = (agg[b.product_id] ||= { q: 0, v: 0, sup: null, supId: null });
+    const a = (agg[b.product_id] ||= { q: 0, v: 0, batches: [] });
     a.q += num(b.current_quantity); a.v += num(b.current_quantity) * num(b.unit_cost);
-    if (b.vendor_id && b.vendors) {
-      const c = ((a.cnt ||= {})[b.vendor_id] ||= { n: 0, last: '', name: b.vendors.vendor_name });
-      c.n += 1; if ((b.received_date || '') > c.last) c.last = b.received_date || '';
-    }
+    if (num(b.current_quantity) > 0 && (!b.expiry_date || b.expiry_date >= todayKey)) a.batches.push({
+      id: b.batch_number, rec: b.received_date, exp: b.expiry_date, qty: num(b.current_quantity),
+      cost: b.unit_cost == null ? null : num(b.unit_cost), sup: (b.vendors && b.vendors.vendor_name) || '' });
   }
-  // the usual supplier is the one that delivered this item most often (newest wins a tie), so one wrong entry cannot change it
-  for (const a of Object.values(agg)) {
-    const best = Object.entries(a.cnt || {}).sort((x, y) => y[1].n - x[1].n || (y[1].last > x[1].last ? 1 : -1))[0];
-    if (best) { a.sup = best[1].name; a.supId = Number(best[0]); }
-  }
+  const supBy = usualSuppliers(deliveredQ.data || [], vend);
   // newest forecast per product
   const fcBy = {};
   for (const f of (forecastsQ.data || [])) if (!fcBy[f.product_id]) fcBy[f.product_id] = f;
@@ -168,6 +168,7 @@ export async function loadAll() {
   for (const r of (mlQ.data || [])) { const m = mlBy[r.product_id] || (mlBy[r.product_id] = { origin: r.origin, byDay: {} }); m.byDay[r.day] = num(r.qty); if (r.origin > m.origin) m.origin = r.origin; }
   const products = ov.map((p) => {
     const a = agg[p.product_id] || {};
+    const sup = supBy[p.product_id];
     const f = fcBy[p.product_id];
     const fa = f && f.method !== 'rules' ? num(f.avg_daily_demand) : 0;
     const fc = f ? {
@@ -176,18 +177,19 @@ export async function loadAll() {
       lead: f.lead_time_days, rp: num(f.reorder_point), safety: num(f.safety_stock), need: !!f.reorder_needed, qty: num(f.suggested_order_qty),
       urgency: f.urgency, at: f.generated_at, trend: f.trend_pct == null ? null : num(f.trend_pct), atRisk: num(f.at_risk_qty), incoming: num(f.incoming_qty),
     } : null;
-    const reorder = num(p.min_stock_threshold) || 1;
+    const reorder = num(p.min_stock_threshold);
     const name = p.product_name;
     return {
       id: String(p.product_id), dbId: p.product_id, img: p.image_url || '', imgUrl: pictureUrl(p.image_url),
       name, en: FRUIT_EN[name.toLowerCase()] || name,
       unit: UNIT[p.unit_of_measure] || 'kg',
       shelf: p.shelf_life_days || null,
-      qty: num(p.on_hand), cap: num(p.capacity) || reorder * 4, reorder,
+      qty: num(p.on_hand), cap: Math.max(num(p.capacity) || reorder * 4, num(p.on_hand), 1), reorder, // cap only scales the bars
+      price: num(p.selling_price), batches: (a.batches || []).sort((x, y) => String(x.exp || '9').localeCompare(String(y.exp || '9'))),
       cost: a.q > 0 ? a.v / a.q : 0,
       exp: p.next_expiry ? Math.max(0, dayDiff(p.next_expiry, new Date())) : 999,
       avg: Math.max(fa || num(p.avg_daily_use), 0.05), fc, ml: mlBy[p.product_id] || null, unitGrams: gramsBy[p.product_id] || 0,
-      sup: a.sup || (vend[0] && vend[0].vendor_name) || '-', supId: a.supId || (vend[0] && vend[0].vendor_id) || null,
+      sup: sup ? sup.name : '', supId: sup ? sup.id : null,
     };
   });
   const pid = Object.fromEntries(products.map((p) => [p.dbId, p]));
@@ -268,9 +270,8 @@ export async function loadAll() {
   const orders = [];
   for (const o of poRows) {
     const it = (o.purchase_order_items || [])[0]; const pr = it && pid[it.product_id]; if (!pr) continue;
-    const arrived = o.expected_date && dayDiff(o.expected_date, new Date()) <= 0;
     orders.push({ no: o.po_id, poId: o.po_id, item: pr.id, qty: (o.purchase_order_items || []).reduce((s, i) => s + num(i.quantity), 0),
-      sup: (o.vendors && o.vendors.vendor_name) || pr.sup, step: o.status === 'received' ? 3 : arrived ? 3 : 1, done: o.status === 'received', more: (o.purchase_order_items || []).length - 1 });
+      sup: (o.vendors && o.vendors.vendor_name) || pr.sup, step: o.status === 'received' ? 3 : 1, due: o.expected_date, done: o.status === 'received', more: (o.purchase_order_items || []).length - 1 });
   }
   const alerts = alertRows.map((a) => ({ id: a.alert_id, type: a.alert_type, pid: String(a.product_id), t: a.created_at })).filter((a) => pid[a.pid] || products.find((p) => p.id === a.pid));
   const expired = { n: expRows.length, value: expRows.reduce((s, b) => s + num(b.current_quantity) * num(b.unit_cost), 0) };
@@ -369,7 +370,7 @@ export async function updateProduct(dbId, v, oldPath) {
   const image = v.img ? await uploadSticker(v.img) : null; // no new picture chosen = keep the current one
   must(await supabase.from('products').update({
     product_name: v.name, unit_of_measure: v.unit, min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null,
-    selling_price: Number(v.price) || null, capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null, ...(image ? { image_url: image } : {}) }).eq('product_id', dbId));
+    selling_price: Number(v.price) || null, ...(image ? { image_url: image } : {}) }).eq('product_id', dbId));
   if (image) await dropPicture(oldPath);
 }
 export const updateVendor = (id, v) => supabase.from('vendors').update({
@@ -399,8 +400,7 @@ export async function addProduct(v) {
   const image = v.img ? await uploadSticker(v.img) : null;
   const row = must(await supabase.from('products').insert({
     company_id: CID, sku: 'P' + Date.now().toString(36).toUpperCase(), product_name: v.name, unit_of_measure: v.unit || 'kg',
-    min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null, selling_price: Number(v.price) || null,
-    capacity: Number(v.reorder) ? Number(v.reorder) * 4 : null, image_url: image }).select('product_id').single());
+    min_stock_threshold: Number(v.reorder) || 0, shelf_life_days: Number(v.shelf) || null, selling_price: Number(v.price) || null, image_url: image }).select('product_id').single());
   if (Number(v.stock) > 0) await rpc('receive_stock', { p_product: row.product_id, p_vendor: v.vendor ? Number(v.vendor) : null,
     p_qty: Number(v.stock), p_unit_cost: Number(v.cost) || null, p_expiry: null, p_notes: 'opening stock' });
   return row.product_id;
