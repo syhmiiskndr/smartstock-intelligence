@@ -19,7 +19,10 @@ begin
     if cost < 0 then raise exception 'price cannot be negative'; end if;
     if exp < current_date then raise exception 'expiry date is in the past'; end if;
     perform _create_batch(c, it.product_id, po.vendor_id, coalesce((l->>'quantity')::numeric, it.quantity),
-                          cost, exp, auth.uid(), 'PO #' || p_po);
+                          cost, exp, auth.uid(),
+                          -- Activity reads "ordered N" to show short or extra
+                          'PO #' || p_po || case when coalesce((l->>'quantity')::numeric, it.quantity) <> it.quantity
+                                                 then ', ordered ' || trim_scale(it.quantity) else '' end);
     n := n + 1;
   end loop;
   update purchase_orders set status = 'received', received_at = now() where po_id = p_po;
