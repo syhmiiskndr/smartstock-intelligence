@@ -19,3 +19,10 @@ export function toItemUnit(q, said, unit) {
   if (said === 'kg' && unit === 'g') return Math.round(q * 1000);
   return null;
 }
+
+/** What arrived for one order line. null when the quantity or price is not usable. */
+export function receiveLine(productId, { qty, cost, expiry }) {
+  const q = Number(qty), c = cost === '' || cost == null ? null : Number(cost);
+  if (!(q > 0) || (c != null && !(c >= 0))) return null;
+  return { product_id: productId, quantity: q, ...(c != null && { unit_cost: c }), ...(expiry && { expiry_date: expiry }) };
+}
