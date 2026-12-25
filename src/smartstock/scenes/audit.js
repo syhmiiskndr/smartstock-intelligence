@@ -1,8 +1,10 @@
 /* Scene "audit" – the activity log for owners and admins: who did what, newest first.
    Data comes from the database function audit_feed(): stock movements, item / supplier / order / approval / rule changes
    and completed tasks. Managers only (enforced in the database, not just hidden here). */
+import { dayKey, fromKey, range } from '../auditRange.js';
+
 export default function auditScene(api) {
-  const { S, L, esc, pn, P, sh, U, fq, ic } = api;
+  const { S, L, esc, pn, P, sh, U, fq } = api;
 
   const GROUPS = () => [['all', L('All', 'Semua')], ['stock', L('Stock', 'Stok')], ['catalog', L('Items and suppliers', 'Item dan pembekal')],
     ['orders', L('Orders and approvals', 'Order dan kelulusan')], ['rules', L('Rules', 'Tetapan')], ['tasks', L('Tasks', 'Tugas')]];
@@ -57,31 +59,61 @@ export default function auditScene(api) {
     }
   }
 
-  const dayLabel = (d) => {
-    const t = new Date(); t.setHours(0, 0, 0, 0);
-    const diffDays = Math.round((t - new Date(d.getFullYear(), d.getMonth(), d.getDate())) / 864e5);
-    return diffDays === 0 ? L('Today', 'Hari ini') : diffDays === 1 ? L('Yesterday', 'Semalam') : d.toLocaleDateString(S.lang === 'ms' ? 'ms-MY' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long' });
-  };
   const hhmm = (d) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
   const csvCell = (v) => '"' + String(v).replace(/"/g, '""') + '"';
+  const loc = () => (S.lang === 'ms' ? 'ms-MY' : 'en-GB');
+  const AREA = () => Object.fromEntries(GROUPS());
+  const icon = (e) => e.src === 'task' ? ['✓', 'ok'] : e.src === 'stock' ? ({ receive: ['↓', 'ok'], waste: ['✕', 'bad'], usage: ['↑', ''] })[e.type] || ['±', ''] : [e.action === 'INSERT' ? '+' : '✎', ''];
+  const sentence = (e) => { const t = text(e); return t.charAt(0).toUpperCase() + t.slice(1); };
 
   function audit() {
     const A = S.auditV || { rows: [], more: false, loading: true, filter: 'all', err: '' };
-    const rows = A.rows.filter((e) => A.filter === 'all' || group(e) === A.filter);
+    const today = dayKey(new Date()), sel = fromKey(A.date || today), period = A.period || 'day';
+    const [from, to] = range(period, sel);
+    const inArea = A.rows.filter((e) => A.filter === 'all' || group(e) === A.filter);
+    const rows = inArea.filter((e) => { const t = new Date(e.at); return t >= from && t < to; });
+
+    const count = {};
+    inArea.forEach((e) => { const k = dayKey(new Date(e.at)); count[k] = (count[k] || 0) + 1; });
+    const y = sel.getFullYear(), m = sel.getMonth(), days = new Date(y, m + 1, 0).getDate();
+    const max = Math.max(1, ...Object.values(count));
+    const cell = (d) => {
+      const k = dayKey(d), n = count[k] || 0, on = d >= from && d < to;
+      return { k, n, h: n ? Math.round(20 + 70 * n / max) : 0, attrs: `data-adate="${k}" ${k > today ? 'disabled' : ''} aria-pressed="${on}" aria-label="${esc(d.toLocaleDateString(loc(), { day: 'numeric', month: 'long' }))}, ${n}"` };
+    };
+    const wd = [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(loc(), { weekday: 'narrow' }));
+    const cal = `<div class="au-cal">${wd.map((w) => `<b>${w}</b>`).join('')}${'<i></i>'.repeat((new Date(y, m, 1).getDay() + 6) % 7)}${[...Array(days)].map((_, i) => { const c = cell(new Date(y, m, i + 1)); return `<button style="--h:${c.h}%" ${c.attrs}>${i + 1}</button>`; }).join('')}</div>`;
+    const [w0] = range('week', sel);
+    const strip = `<div class="au-strip">${[...Array(7)].map((_, i) => { const d = new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + i), c = cell(d); return `<button ${c.attrs}><span>${d.toLocaleDateString(loc(), { weekday: 'short' })}</span><i><em style="--v:${c.n ? Math.max(15, Math.round(100 * c.n / max)) : 0}%"></em></i><b>${d.getDate()}</b></button>`; }).join('')}</div>`;
+
+    // the same person doing the same thing again on the same day is one line with a count
+    const merged = [];
+    for (const e of rows) {
+      const at = new Date(e.at), t = sentence(e), key = `${dayKey(at)}|${e.who}|${t}`, last = merged[merged.length - 1];
+      if (last && last.key === key) last.n++; else merged.push({ e, at, t, key, n: 1 });
+    }
+    const limit = A.limit || 30;
     let lastDay = '';
-    const list = rows.map((e) => {
-      const at = new Date(e.at), dl = dayLabel(at), head = dl !== lastDay ? `<h3 class="au-day">${esc(dl)}</h3>` : '';
-      lastDay = dl;
-      return `${head}<div class="au-row"><i class="au-av ${e.uid ? '' : 'ai'}">${esc((e.who || '?')[0].toUpperCase())}</i><div class="au-t"><b>${esc(e.who)}</b> ${esc(text(e))}</div><time>${hhmm(at)}</time></div>`;
+    const list = merged.slice(0, limit).map(({ e, at, t, n }) => {
+      const k = dayKey(at), [ch, tone] = icon(e);
+      const head = k !== lastDay ? `<h3 class="au-day">${esc(k === today ? L('Today', 'Hari ini') : at.toLocaleDateString(loc(), { weekday: 'short', day: 'numeric', month: 'short' }))}</h3>` : '';
+      lastDay = k;
+      return `${head}<div class="au-row"><i class="au-ic ${tone}" aria-hidden="true">${ch}</i><div class="au-t"><b>${esc(t)}</b>${n > 1 ? `<em>×${n}</em>` : ''}<small>${AREA()[group(e)]} · ${esc(e.who)}</small></div><time>${hhmm(at)}</time></div>`;
     }).join('');
+
     const csv = 'time,who,area,what\n' + rows.map((e) => [new Date(e.at).toISOString(), e.who, group(e), text(e)].map(csvCell).join(',')).join('\n');
-    return `${sh(L('Activity', 'Aktiviti'), L('Who did what, newest first. Only owners and admins can see this.', 'Siapa buat apa, terbaru dahulu. Hanya pemilik dan admin boleh lihat.'))}
-    <div class="au-bar"><div class="row" role="group" aria-label="${L('Filter', 'Tapis')}">${GROUPS().map(([k, t]) => `<button class="chip" data-afilter="${k}" aria-pressed="${A.filter === k}">${t}</button>`).join('')}</div>
-     ${rows.length ? `<a class="btn" download="smartstock-activity.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}">${L('Download CSV', 'Muat turun CSV')}</a>` : ''}</div>
+    const periods = [['day', L('Day', 'Hari')], ['week', L('Week', 'Minggu')], ['month', L('Month', 'Bulan')]];
+    return `${sh(L('Activity', 'Aktiviti'), `${rows.length} ${L(rows.length === 1 ? 'action' : 'actions', 'tindakan')}`)}
+    <div class="au-bar"><div class="seg" role="group" aria-label="${L('Period', 'Tempoh')}">${periods.map(([k, t]) => `<button data-aperiod="${k}" aria-pressed="${period === k}">${t}</button>`).join('')}</div>
+     ${rows.length ? `<a class="btn" download="smartstock-activity.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}" aria-label="${L('Download CSV', 'Muat turun CSV')}">⤓ CSV</a>` : ''}</div>
     ${A.err ? `<p class="lg-err" role="alert">${esc(A.err)}</p>` : ''}
-    <div class="au-list">${list || (A.loading ? `<p class="meta">${L('Loading…', 'Memuatkan…')}</p>` : `<p class="meta">${L('Nothing here yet. Actions by your team will show up as they happen.', 'Belum ada apa-apa. Tindakan pasukan anda akan dipaparkan di sini.')}</p>`)}</div>
-    ${A.more && !A.loading ? `<div class="row" style="margin-top:14px"><button class="btn" data-amore="1">${L('Show older', 'Tunjuk lebih lama')}</button></div>` : ''}
-    ${A.loading && rows.length ? `<p class="meta">${L('Loading…', 'Memuatkan…')}</p>` : ''}`;
+    <div class="au-wrap"><div class="au-side">
+      <div class="au-month"><button data-amonth="-1" aria-label="${L('Previous month', 'Bulan sebelum')}">‹</button><b>${sel.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button data-amonth="1" aria-label="${L('Next month', 'Bulan depan')}" ${dayKey(new Date(y, m + 1, 1)) > today ? 'disabled' : ''}>›</button></div>${cal}</div>
+     <div>${strip}
+      <div class="au-chips" role="group" aria-label="${L('Filter', 'Tapis')}">${GROUPS().map(([k, t]) => `<button class="chip" data-afilter="${k}" aria-pressed="${A.filter === k}">${t}</button>`).join('')}</div>
+      <div class="au-list">${list || (A.loading ? '' : `<p class="meta">${L('Nothing in this period.', 'Tiada apa-apa dalam tempoh ini.')}</p>`)}</div>
+      ${merged.length > limit ? `<div class="row" style="margin-top:14px"><button class="btn" data-alimit="1">${L('Show more', 'Tunjuk lagi')}</button></div>` : ''}
+      ${A.loading ? `<p class="meta">${L('Loading…', 'Memuatkan…')}</p>` : ''}</div></div>`;
   }
 
   return { audit };

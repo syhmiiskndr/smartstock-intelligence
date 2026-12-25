@@ -1,0 +1,10 @@
+import { dayKey, fromKey, range, loadFrom } from '../auditRange.js';
+let bad = 0;
+const ok = (c, m) => { console.log((c ? 'ok   ' : 'FAIL ') + m); if (!c) bad++; };
+const r = (p, k) => range(p, fromKey(k)).map(dayKey).join(' ');
+ok(r('day', '2026-12-31') === '2026-12-31 2027-01-01', 'a day ends at the next midnight, across the year');
+ok(r('week', '2027-01-01') === '2026-12-28 2027-01-04', 'week runs Monday to Sunday, across months');
+ok(r('week', '2026-12-27') === '2026-12-21 2026-12-28', 'Sunday belongs to the week that began on Monday');
+ok(r('month', '2026-12-25') === '2026-12-01 2027-01-01', 'month');
+ok(dayKey(loadFrom(fromKey('2027-01-01'))) === '2026-12-28', 'rows are loaded back to the start of an early-month week');
+process.exitCode = bad ? 1 : 0;

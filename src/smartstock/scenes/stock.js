@@ -1,27 +1,44 @@
-/* Scene "stock" – one file per page. Receives the shared engine API and returns its render functions. */
+/* Scene "stock" – one file per page. Receives the shared engine API and returns its render functions.
+   "All" puts what needs action on top (empty, low, expiring today) and the rest below; Low / Expiring list only the matches. */
 export default function stockScene(api) {
-  const { S, P, ringMetrics, itemTone, L, eta, clamp, esc, pn, fq, U, rm0, stockValue, sh } = api;
+  const { S, P, L, clamp, esc, pn, fq, U, rm0, stockValue, sh, eta } = api;
+  const isLow = (p) => p.qty <= p.reorder, isExp = (p) => p.exp <= 3, needs = (p) => isLow(p) || p.exp <= 0;
 
-  function stockScene2(){
-   const f=S.filter,isLow=p=>p.qty<=p.reorder,isExp=p=>p.exp<=3;
-   const ln=P.filter(isLow).length,en=P.filter(isExp).length;
-   const items=P.map((p,i)=>{
-    const m=ringMetrics(p),tone=itemTone(p),dim=f==='low'?!isLow(p):f==='exp'?!isExp(p):false;
-    const st=p.qty<=0?L('Out of stock','Stok habis'):isLow(p)?L(`Low · ${eta(p)} left`,`Rendah · ${eta(p)}`):isExp(p)?L(`Expires in ${p.exp} days`,`Luput ${p.exp} hari`):L('Healthy','Baik');
-    const tp=m.map(r=>`${r.label} ${r.val}`).join('  ·  ');
-    const pct=clamp(p.qty/p.cap*100,3,100),mn=clamp(p.reorder/p.cap*100,0,100),fdot=p.exp<=3?'bad':p.exp<=7?'warn':'ok';
-    return `<button class="rg ${dim?'dim':''} ${S.pulse===p.id?'pulse':''}" data-jar="${p.id}" data-tip="${esc(tp)}" aria-label="${pn(p)} ${fq(p.qty)} ${U(p.unit)}"><span class="rg-top"><span class="nm">${pn(p)}</span><span class="qv"><b>${fq(p.qty)}</b><small>${U(p.unit)}</small></span></span><span class="lvbar ${tone}"><i style="--w:${pct.toFixed(1)}%;animation-delay:${i*60}ms"></i><u style="left:${mn.toFixed(1)}%"></u></span><span class="rg-bot"><span class="st ${tone}">${st}</span><span class="fd ${fdot}" title="${L('Freshness','Kesegaran')}"><i></i>${p.exp>=14?L('Fresh','Segar'):p.exp+L('d','h')}</span></span></button>`}).join('');
-   S.pulse=null;
-   const meta=api.canFin()?`${P.length} ${L('items','item')} · ${rm0(stockValue())}`:`${P.length} ${L('items','item')}`;
-   return `${sh(L('Stock','Stok'),meta)}
-   ${S.live?`<div class="st-acts"><button class="btn add-btn" data-pp="recv">${L('Receive stock','Terima stok')}</button>${api.isMgr()?`<button class="btn add-btn" data-pp="addprod">+ ${L('Add item','Tambah item')}</button><button class="btn" data-pp="count">${L('Stock count','Kiraan stok')}</button><button class="btn" data-pp="manage">${L('Manage items','Urus item')}</button>`:''}</div>
-   ${api.isMgr()&&S.expired&&S.expired.n?`<div class="st-alert"><span>${S.expired.n} ${L('expired batch'+(S.expired.n>1?'es':''),'kelompok luput')}${api.canFin()?' · '+rm0(S.expired.value):''}</span><button class="btn" data-pp="wexp">${L('Write off','Tulis-off')}</button></div>`:''}`:''}
-   <div class="st-filter"><div class="seg" role="group" aria-label="${L('Filter','Tapis')}">
-    <button data-filter="all" aria-pressed="${f==='all'}">${L('All','Semua')}</button><button data-filter="low" aria-pressed="${f==='low'}">${L('Low','Rendah')} ${ln}</button><button data-filter="exp" aria-pressed="${f==='exp'}">${L('Expiring','Luput')} ${en}</button></div>
-    <div class="legend"><span><i style="background:var(--r-stock)"></i>${L('Healthy','Baik')}</span><span><i style="background:var(--r-cover)"></i>${L('Expiring','Hampir luput')}</span><span><i style="background:var(--r-crit)"></i>${L('Low stock','Stok rendah')}</span></div></div>
-   <div class="rings">${items}</div>
-   <p class="demo-note">${L('The bar shows stock level. The tick marks the minimum. Tap an item for details.','Bar tunjuk paras stok. Tanda ialah minimum. Tekan item untuk butiran.')}</p>`;
+  function card(p) {
+    const tone = isLow(p) ? 'bad' : isExp(p) ? 'warn' : 'ok';
+    const badge = p.qty <= 0 ? L('Empty', 'Habis') : isLow(p) ? L('Low', 'Rendah') : p.exp <= 0 ? L('Today', 'Hari ini') : isExp(p) ? p.exp + L('d', 'h') : '';
+    const say = p.qty <= 0 ? L('Out of stock', 'Stok habis') : isLow(p) ? L(`Low, ${eta(p)} left`, `Rendah, ${eta(p)}`) : isExp(p) ? L(`Expires in ${p.exp} days`, `Luput ${p.exp} hari`) : L('Healthy', 'Baik');
+    const lv = clamp(p.qty / p.cap * 100, 0, 100).toFixed(1);
+    let act = '';
+    if (needs(p)) {
+      const ordered = S.orders.some((o) => o.item === p.id && !o.done);
+      act = !isLow(p) ? `<button class="sk-act" data-jar="${p.id}">${L('Sell first', 'Jual dulu')}</button>`
+        : !api.isMgr() ? '' : ordered ? `<span class="sk-act done">${L('Ordered', 'Sudah order')}</span>`
+        : `<button class="sk-act go" data-reorder="${p.id}">${L('Reorder', 'Order')}</button>`;
+    }
+    return `<div class="sk ${tone} ${S.pulse === p.id ? 'pulse' : ''}" style="--lv:${lv}%">
+      <button class="sk-hit" data-jar="${p.id}" aria-label="${esc(pn(p))}, ${fq(p.qty)} ${U(p.unit)}, ${say}"></button>
+      ${badge ? `<span class="sk-bd">${badge}</span>` : ''}
+      <span class="sk-ring"><span>${p.imgUrl ? `<img src="${esc(p.imgUrl)}" alt="" loading="lazy">` : `<em>${esc(pn(p)[0] || '?')}</em>`}</span></span>
+      <span class="sk-ft"><b>${fq(p.qty)}<small>${U(p.unit)}</small></b><span>${esc(pn(p))}</span></span>${act}</div>`;
+  }
+  const grid = (list, cls = '') => `<div class="sk-grid ${cls}">${list.map(card).join('')}</div>`;
+
+  function stock() {
+    const f = S.filter, mgr = api.isMgr();
+    // most urgent first: empty, then low, then expiring today
+    const rank = (p) => p.qty <= 0 ? 0 : isLow(p) ? 1 : 2;
+    const top = P.filter(needs).sort((a, b) => rank(a) - rank(b)), rest = P.filter((p) => !needs(p));
+    const body = f === 'low' || f === 'exp' ? (grid(P.filter(f === 'low' ? isLow : isExp)) || '')
+      : (top.length ? `<h2 class="sk-h">${L('Needs you now', 'Perlu tindakan')}</h2>${grid(top, 'need')}` : '') + (rest.length ? `${top.length ? `<h2 class="sk-h">${L('Everything else', 'Yang lain')}</h2>` : ''}${grid(rest)}` : '');
+    S.pulse = null;
+    const acts = S.live ? `<div class="sk-acts">${mgr && S.expired && S.expired.n ? `<button class="btn sk-exp" data-pp="wexp">⚠ ${L('Write off', 'Tulis-off')} ${S.expired.n}</button>` : ''}<button class="btn primary" data-pp="recv">${L('Receive', 'Terima')}</button>${mgr ? `<button class="btn sk-ico" data-pp="addprod" aria-label="${L('Add item', 'Tambah item')}">+</button><details class="sk-more"><summary class="btn sk-ico" aria-label="${L('More', 'Lagi')}">⋯</summary><div><button class="btn" data-pp="count">${L('Stock count', 'Kiraan stok')}</button><button class="btn" data-pp="manage">${L('Manage items', 'Urus item')}</button></div></details>` : ''}</div>` : '';
+    const meta = api.canFin() ? rm0(stockValue()) : `${P.length} ${L('items', 'item')}`;
+    const tab = (k, text, n, dot) => `<button data-filter="${k}" aria-pressed="${f === k}">${dot ? `<i class="sk-dot ${dot}"></i>` : ''}${text} ${n}</button>`;
+    return `${sh(L('Stock', 'Stok'), meta)}
+    <div class="sk-bar"><div class="seg" role="group" aria-label="${L('Filter', 'Tapis')}">${tab('all', L('All', 'Semua'), P.length)}${tab('low', L('Low', 'Rendah'), P.filter(isLow).length, 'bad')}${tab('exp', L('Expiring', 'Luput'), P.filter(isExp).length, 'warn')}</div>${acts}</div>
+    ${body}`;
   }
 
-  return { stock:stockScene2 };
+  return { stock };
 }

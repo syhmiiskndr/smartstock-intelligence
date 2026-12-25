@@ -16,6 +16,7 @@ const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
+import { dayKey, fromKey, loadFrom } from './auditRange';
 import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, SHELF } from './shelf';
 import { createJudge } from './watchFresh.js';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
@@ -410,11 +411,13 @@ export function mountVoiceApp(host, opts = {}) {
   /* activity log: manager-only feed from the database, loaded 60 at a time */
   function loadAudit(reset){
    const A=S.auditV||(S.auditV={rows:[],more:true,loading:false,filter:'all',err:''});
-   if(reset){A.rows=[];A.more=true;A.err=''}
-   if(A.loading||!A.more)return;
+   if(reset){A.rows=[];A.more=true;A.err='';A.period='day';A.date=dayKey(new Date());A.limit=30}
+   const from=loadFrom(fromKey(A.date||dayKey(new Date())));
+   const covered=()=>A.rows.length&&new Date(A.rows[A.rows.length-1].at)<from;
+   if(A.loading||!A.more||covered())return;
    A.loading=true;if(S.scene==='audit')refresh();
    const last=A.rows.length?A.rows[A.rows.length-1].at:null;
-   DB.auditFeed(60,last).then(rows=>{A.rows=A.rows.concat(rows);A.more=rows.length>=60}).catch(e=>{A.err=String(e&&e.message||e);A.more=false}).finally(()=>{A.loading=false;if(S.scene==='audit')refresh()});
+   DB.auditFeed(200,last).then(rows=>{A.rows=A.rows.concat(rows);A.more=rows.length>=200}).catch(e=>{A.err=String(e&&e.message||e);A.more=false}).finally(()=>{A.loading=false;if(S.auditV!==A)return;if(!A.err)loadAudit(false);if(S.scene==='audit')refresh()});
   }
   function deny(){
    panel({state:L('No access','Tiada akses'),tone:'bad',title:(S.role==='staff'?L('This screen is for admins only.','Skrin ini untuk admin sahaja.'):L('This screen needs the owner or a finance permission.','Skrin ini perlukan pemilik atau kebenaran kewangan.')),chips:[{label:L('Open stock','Buka stok'),say:L('Open stock','Buka stok')}],ttl:5000});
@@ -1044,7 +1047,15 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-go]'))return go(b.dataset.go);
    if(b=t.closest('#stage [data-filter]')){S.filter=b.dataset.filter;return refresh()}
    if(b=t.closest('#stage [data-afilter]')){if(S.auditV)S.auditV.filter=b.dataset.afilter;return refresh()}
-   if(b=t.closest('#stage [data-amore]'))return loadAudit(false);
+   if(b=t.closest('#stage [data-aperiod],#stage [data-adate],#stage [data-amonth],#stage [data-alimit]')){const A=S.auditV;if(!A)return;
+    if(b.dataset.alimit)A.limit=(A.limit||30)+30;
+    else{A.limit=30;
+     if(b.dataset.aperiod)A.period=b.dataset.aperiod;
+     else if(b.dataset.adate)A.date=b.dataset.adate;
+     else{const d=fromKey(A.date),n=new Date(d.getFullYear(),d.getMonth()+Number(b.dataset.amonth)+1,0),now=new Date();A.date=dayKey(n>now?now:n)}
+     loadAudit(false)}
+    return refresh()}
+   if(b=t.closest('#stage [data-reorder]')){const p=prod(b.dataset.reorder);if(p)speakSim(orderSay(p));return}
    if(b=t.closest('#stage [data-jar]'))return openDetail(b.dataset.jar);
    if(b=t.closest('#stage [data-tasks-all]')){S.tasksAll=!S.tasksAll;refresh();return}
    if(b=t.closest('#stage [data-task]')){const k=S.tasks.find(x=>x.id===b.dataset.task);if(!k)return;k.done=!k.done;refresh();return dbw(()=>DB.completeTask(k.id,k.done))}
@@ -1349,14 +1360,13 @@ export function mountVoiceApp(host, opts = {}) {
 
   /* specular light, 3D tilt, cost scrubbing, haptics */
   track(document,'pointermove',e=>{
-   const el=e.target.closest&&e.target.closest('.w,.rg,.tile,.rcard,.po,.sup');
+   const el=e.target.closest&&e.target.closest('.w,.tile,.rcard,.po,.sup');
    if(el&&e.pointerType!=='touch'){const r=el.getBoundingClientRect(),x=(e.clientX-r.left)/r.width,y=(e.clientY-r.top)/r.height;
     el.style.setProperty('--mx',(x*100).toFixed(0)+'%');el.style.setProperty('--my',(y*100).toFixed(0)+'%');
-    if(el.classList.contains('rg')){el.style.setProperty('--ry',((x-.5)*16).toFixed(1)+'deg');el.style.setProperty('--rx',((.5-y)*16).toFixed(1)+'deg')}}
+    }
    const bn=$('#bn');if(bn){if(!bn.dataset.orig)bn.dataset.orig=bn.textContent;
     const rc=e.target.closest&&e.target.closest('.chart rect[data-tip]');const m=rc&&rc.dataset.tip.match(/RM [\d,]+/);bn.textContent=m?m[0]:bn.dataset.orig}
   });
-  track(document,'pointerout',e=>{const el=e.target.closest&&e.target.closest('.rg');if(el&&!el.contains(e.relatedTarget)){el.style.setProperty('--rx','0deg');el.style.setProperty('--ry','0deg')}});
   track(document,'click',e=>{if(e.target.closest('button')){try{navigator.vibrate&&navigator.vibrate(6)}catch(x){}}},true);
 
   /* "Continue with Google": shown only once the Supabase project has the Google provider switched on */
