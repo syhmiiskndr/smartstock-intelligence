@@ -3,7 +3,7 @@
 // shortcut: one camera per company and a public broadcast channel named by the company id; use a private channel with RLS and one channel per camera before real customers.
 // shortcut: STUN only. A phone on mobile data can fail to connect; add a TURN server when that happens.
 export const ICE = { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }] };
-const EVENTS = ['hello', 'want', 'offer', 'answer', 'ice', 'bye', 'shelf'];
+const EVENTS = ['hello', 'want', 'offer', 'answer', 'ice', 'bye', 'shelf', 'changed'];
 
 // Wraps a Supabase Realtime broadcast channel as { ready, on(event, fn), send(event, payload), close() }.
 export function realtimeChannel(supabase, name) {
