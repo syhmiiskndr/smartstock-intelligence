@@ -119,7 +119,7 @@ export async function loadAll() {
     supabase.from('batches').select('product_id, vendor_id, unit_cost, current_quantity, received_date, expiry_date, batch_number, vendors(vendor_name)')
       .eq('status', 'active').is('deleted_at', null).order('received_date', { ascending: false }),
     supabase.from('stock_transactions')
-      .select('batch_id, user_id, transaction_type, quantity_change, created_at, batches(product_id, unit_cost)')
+      .select('batch_id, user_id, transaction_type, quantity_change, created_at, notes, batches(product_id, unit_cost)')
       .gte('created_at', since14).order('created_at', { ascending: false }).limit(1000),
     supabase.from('waste_records').select('waste_cost, recorded_at, batches(product_id)').gte('recorded_at', since7),
     supabase.from('company_settings').select('*').maybeSingle(),
@@ -216,6 +216,10 @@ export async function loadAll() {
     }
   }
 
+  // who recorded what in the last 14 days (Profile page). shortcut: the same 1000-row limit as tx, raise it for a busy shop
+  const records = tx.filter((t) => t.batches && pid[t.batches.product_id] && ['usage', 'receive', 'waste'].includes(t.transaction_type))
+    .map((t) => ({ uid: t.user_id, p: pid[t.batches.product_id].id, type: t.transaction_type, q: Math.abs(num(t.quantity_change)), at: t.created_at, note: t.notes || '' }));
+
   // daily numbers for every chart: from daily_metrics (0007). Before 0007 is run, fall back to the 14 days already loaded.
   let daily;
   const dr = dailyQ && !dailyQ.error ? dailyQ.data : null;
@@ -284,7 +288,13 @@ export async function loadAll() {
   const vendorsOut = vend.map((v) => ({ id: v.vendor_id, name: v.vendor_name, contact: v.contact_person_name || '', phone: v.phone_number || '',
     lead: v.lead_time_days == null ? 2 : v.lead_time_days, items: [...(items[v.vendor_id] || [])] }));
 
+  const ph = await supabase.from('profiles').select('user_id, avatar_url, cover_url, username');
+  const photoBy = Object.fromEntries((ph.data || []).map((r) => [r.user_id, r]));
+  const mePh = photoBy[user.id] || {};
+  const photos = ph.error ? null : { avatar: photoUrl(mePh.avatar_url), cover: photoUrl(mePh.cover_url), avatarPath: mePh.avatar_url || '', coverPath: mePh.cover_url || '', username: mePh.username || '' };
+
   return {
+    photos, records,
     vendors: vendorsOut, requests, orders, alerts, expired,
     me: { id: user.id, companyId: meRow.company_id, name: meRow.full_name || 'You', role: meRow.role, company: (comp[0] && comp[0].company_name) || '', isDemo: !!(comp[0] && comp[0].is_demo) },
     products, use, series, moves, waste, daily, tasks,
@@ -294,7 +304,7 @@ export async function loadAll() {
       autoCap: st.auto_order_daily_cap == null ? 500 : num(st.auto_order_daily_cap), expDays: num(st.expiring_soon_days) || 3,
       lowAlert: st.low_alert !== false, expAlert: st.expiry_alert !== false, anomaly: st.flag_anomaly !== false, confirm: st.confirm_voice !== false,
     },
-    team: prof.map((p) => ({ id: p.user_id, name: p.full_name || p.email || 'Member', role: p.role, active: p.is_active !== false, email: p.email || '' })),
+    team: prof.map((p) => ({ photo: photoUrl((photoBy[p.user_id] || {}).avatar_url), cover: photoUrl((photoBy[p.user_id] || {}).cover_url), username: (photoBy[p.user_id] || {}).username || '', id: p.user_id, name: p.full_name || p.email || 'Member', role: p.role, active: p.is_active !== false, email: p.email || '' })),
   };
 }
 
@@ -402,6 +412,27 @@ export const joinCompany = (code, fullName) => rpc('join_company', { p_code: cod
 /* ---- team ---- */
 export const createInvite = (role) => rpc('create_invite', { p_role: role });
 export const setMember = (id, role, active) => rpc('set_member', { p_user: id, p_role: role, p_active: active });
+
+/* ---- your own profile: name, photo, cover. Photos live in your own folder of the public bucket profile-photos (0020) ---- */
+export const photoUrl = (path) => (path ? supabase.storage.from('profile-photos').getPublicUrl(path).data.publicUrl : '');
+const ownRow = async (patch) => { const u = await currentUser(); must(await supabase.from('profiles').update(patch).eq('user_id', u.id)); };
+/* username is left out before 0020 is run; '' clears it */
+export async function setNames(name, username) {
+  try { await ownRow({ full_name: name, ...(username === undefined ? {} : { username: username || null }) }); }
+  catch (e) { throw /duplicate|unique/i.test(e.message) ? new Error('That username is taken.') : e; }
+}
+/* kind: 'avatar' | 'cover'; dataUrl null = back to the default. The old file is removed after the new one is saved. */
+export async function setPhoto(kind, dataUrl, oldPath) {
+  let path = null;
+  if (dataUrl) {
+    const u = await currentUser();
+    path = `${u.id}/${kind}-${crypto.randomUUID()}.jpg`;
+    const { error } = await supabase.storage.from('profile-photos').upload(path, await (await fetch(dataUrl)).blob(), { contentType: 'image/jpeg', cacheControl: '31536000' });
+    if (error) throw new Error('The photo could not be saved: ' + error.message);
+  }
+  await ownRow({ [`${kind}_url`]: path });
+  if (oldPath) await supabase.storage.from('profile-photos').remove([oldPath]).catch(() => {}); // a left-over file is harmless
+}
 
 /* ---- suppliers and items (owner/admin only; RLS enforces it). Delete = soft delete, history stays ---- */
 function must(r) { if (r.error) throw r.error; return r.data; }
