@@ -11,6 +11,7 @@ import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
 import { special } from './voiceIntent.js';
 import { action } from './voiceActions.js';
+import { newerBuild } from './liveSync.js';
 import { HELP } from './voiceHelp.js';
 import { wireImagePicker, imagePickerHtml } from './itemImage.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
@@ -114,6 +115,7 @@ export function mountVoiceApp(host, opts = {}) {
    return m?{tone:m[0],title:m[1],body:m[2],t,read:false,db:true,aid:a.id}:null;
   }
   function applyData(d){
+   DB.syncStart(freshen);
    P.length=0;P.push(...d.products);
    P.forEach(p=>{p.sup=p.sup||L('No supplier yet','Belum ada pembekal')});
    Object.assign(S,{daily:d.daily,use:d.use,series:d.series,moves:d.moves,waste:d.waste,requests:d.requests,orders:d.orders,tasks:d.tasks||[],live:true,me:d.me,team:d.team,vendors:d.vendors,expired:d.expired});
@@ -122,6 +124,17 @@ export function mountVoiceApp(host, opts = {}) {
    S.alerts=d.alerts;S.notes=S.notes.filter(n=>!n.db).concat(d.alerts.map(alertNote).filter(Boolean));updateBell();
   }
   const rehydrate=()=>DB.loadAll().then(d=>{applyData(d);if(S.user)refresh()});
+  /* live numbers: another device saved something, or this app came back to the front (a phone PWA is never reloaded by itself) */
+  const freshen=()=>{if(S.live&&S.user)rehydrate().catch(()=>{})};
+  const running=()=>document.querySelector('script[type="module"][src^="/assets/"]')?.getAttribute('src');
+  function updateApp(){ // a new deploy: reload, but never under a camera, an open panel or a half-said command
+   const idle=()=>S.scene!=='watch'&&S.scene!=='fresh'&&!S.draft&&cmdEl.hidden&&!panelEl.classList.contains('show');
+   if(!running()||!idle())return;
+   fetch('/',{cache:'no-store'}).then(r=>r.ok?r.text():'').then(h=>{if(newerBuild(h,running())&&idle())location.reload()}).catch(()=>{});
+  }
+  track(document,'visibilitychange',()=>{if(document.visibilityState==='visible'){freshen();updateApp()}});
+  track(window,'online',freshen);
+  offs.push(()=>DB.syncStop());
   /* the CatBoost forecast arrives in the background (data.js refreshMlForecast); reload the numbers when it does */
   track(window,'ss-ml-forecast',()=>{if(S.live&&S.user)rehydrate().catch(()=>{})});
   /* run a database write, then reload the real numbers; on error show it and reload so the screen never lies */

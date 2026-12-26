@@ -5,7 +5,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 const ok=(c,m)=>{console.log((c?'PASS ':'FAIL ')+m);if(!c)process.exitCode=1};
-const stubs={'../lib/supabaseClient':'export const supabase=new Proxy({},{get:(_,k)=>globalThis.__sb[k]});export const supabaseConfigured=true;','./aiClient.js':'export const aiConfigured=()=>globalThis.__aiOn;export const forecastDemand=(h)=>globalThis.__fd(h);'};
+const stubs={'../lib/supabaseClient':'export const supabase=new Proxy({},{get:(_,k)=>globalThis.__sb[k]});export const supabaseConfigured=true;export const writes={};','./aiClient.js':'export const aiConfigured=()=>globalThis.__aiOn;export const forecastDemand=(h)=>globalThis.__fd(h);'};
 const out=join(mkdtempSync(join(tmpdir(),'mlr-')),'data.mjs');
 await build({entryPoints:['src/smartstock/data.js'],bundle:true,format:'esm',platform:'node',outfile:out,logLevel:'silent',
   plugins:[{name:'stub',setup(b){b.onResolve({filter:/^(\.\.\/lib\/supabaseClient|\.\/aiClient\.js)$/},a=>/data\.js$/.test(a.importer)||a.path.includes('supabaseClient')?{path:a.path,namespace:'stub'}:undefined);b.onLoad({filter:/.*/,namespace:'stub'},a=>({contents:stubs[a.path],loader:'js'}))}}]});

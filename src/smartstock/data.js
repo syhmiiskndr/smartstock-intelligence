@@ -2,7 +2,8 @@
  * Turns database rows into the shapes the UI already uses (products, moves, waste, ...),
  * and wraps the safe database functions (record_usage, receive_stock, record_waste, ...).
  * The demo account never touches this file's network calls. */
-import { supabase, supabaseConfigured } from '../lib/supabaseClient';
+import { supabase, supabaseConfigured, writes } from '../lib/supabaseClient';
+import { liveSync } from './liveSync.js';
 import { scanRow } from './visionFlow.js';
 import { realtimeChannel } from './watchLink.js';
 import { aiConfigured, forecastDemand } from './aiClient.js';
@@ -29,6 +30,7 @@ export async function signInWithGoogle() {
   if (error) throw error;
 }
 export async function signOut() {
+  syncStop();
   try { await supabase.auth.signOut(); } catch (e) { /* offline: the local session is cleared anyway */ }
 }
 /* The signed-in user's access token, for calls to our own Worker (null when signed out / demo). */
@@ -298,6 +300,17 @@ export async function loadAll() {
 
 /* ---- writes: all go through database functions that check role and stock ---- */
 const rpc = async (fn, args) => { const { error, data } = await supabase.rpc(fn, args); if (error) throw error; return data; };
+
+/* live numbers: reload when another device of this company saves something. Safe to call again and again. */
+let sync = null; // { cid, link }
+export function syncStart(onChange) {
+  if (sync && sync.cid === CID) return;
+  syncStop();
+  if (!CID) return;
+  sync = { cid: CID, link: liveSync(realtimeChannel(supabase, `data-${CID}`), onChange) };
+  writes.after = () => sync && sync.link.ping();
+}
+export function syncStop() { if (sync) sync.link.close(); sync = null; writes.after = null; }
 
 /* sample data: load the fruit-shop sample into an empty company, or wipe and reload it on a demo company */
 // Live Watch: the channel the camera laptop and the viewing phones of this company talk through.
