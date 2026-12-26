@@ -13,6 +13,6 @@ export const HELP = {
   people: [['Add a supplier', 'Tambah pembekal', 'm'], ['Who supplies {a}', 'Siapa pembekal {a}', 'm'], ['Invite a staff member', 'Jemput staf baru', 'm']],
   analytics: [['Show waste trend', 'Tunjuk trend sisa', 'o'], ['Show the last 30 days', 'Tunjuk 30 hari lepas', 'o'], ['Compare with previous', 'Banding dengan sebelum', 'o'], ['Show analytics for {a}', 'Tunjuk analitik {a}', 'o']],
   cost: [['What is the cost of {a}', 'Berapa kos {a}', 'm'], ['Why did costs rise', 'Kenapa kos naik', 'm'], ['Show cost for 30 days', 'Tunjuk kos 30 hari', 'm']],
-  audit: [['Show activity yesterday', 'Tunjuk aktiviti semalam', 'm'], ['Show activity this week', 'Tunjuk aktiviti minggu ini', 'm'], ['Who received stock today', 'Siapa terima stok hari ini', 'm'], ['Download the CSV', 'Muat turun CSV', 'm']],
+  audit: [['Show calendar', 'Tunjuk kalendar', ''], ['Show activity yesterday', 'Tunjuk aktiviti semalam', 'm'], ['Show activity this week', 'Tunjuk aktiviti minggu ini', 'm'], ['Who received stock today', 'Siapa terima stok hari ini', 'm'], ['Download the CSV', 'Muat turun CSV', 'm']],
   rules: [['Set ordering to auto order', 'Tukar kepada auto order', 'o'], ['Turn off low stock alerts', 'Matikan amaran stok rendah', 'o'], ['Set write off limit to 30', 'Tukar had tulis off 30', 'o'], ['Set expiry warning to 5 days', 'Tukar amaran luput 5 hari', 'o']],
 };
