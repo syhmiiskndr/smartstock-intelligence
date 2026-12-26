@@ -8,7 +8,7 @@ export default function peopleScene(api) {
    const active=team.filter(m=>m.active).length;
    const member=m=>{
     const tap=m.id!==me.id&&(own||canSee(m));
-    return `<div class="av ${tap?'tap':''}" ${tap?`role="button" tabindex="0" data-pp="member:${esc(m.id)}"`:''}><i class="${m.active?'on':''}">${esc((m.name||'?')[0].toUpperCase())}</i>${esc(m.name)}<small>${roleName(m.role)}${m.active?'':' · '+L('inactive','tidak aktif')}</small></div>`;
+    return `<div class="av ${tap?'tap':''}" ${tap?`role="button" tabindex="0" data-pp="member:${esc(m.id)}"`:''}><i class="${m.active?'on':''}">${m.photo?`<img src="${esc(m.photo)}" alt="">`:esc((m.name||'?')[0].toUpperCase())}</i>${esc(m.name)}<small>${roleName(m.role)}${m.active?'':' · '+L('inactive','tidak aktif')}</small></div>`;
    };
    const sup=v=>{
     const names=v.items.map(id=>P.find(p=>p.id===String(id))).filter(Boolean);
