@@ -20,8 +20,10 @@ export function action(t) {
   if (has(t, /\b(change|upload|edit|tukar|ubah|muat naik)\b/)) {
     if (has(t, /\bcover\b/)) return { a: 'photo', kind: 'cover' };
     if (has(t, /\b(profile|profil)\b/) && has(t, /\b(photo|picture|pic|gambar|foto)\b/)) return { a: 'photo', kind: 'avatar' };
-    if (has(t, /\b(my name|nama (saya|aku))\b/)) return { a: 'editName' };
+    if (has(t, /\b(my (user ?)?name|user ?name|nama (saya|aku|pengguna))\b/)) return { a: 'editName' };
   }
+
+  if (has(t, /\b(profile|profil)\b/) && has(t, /\b(show|open|view|see|tunjuk|lihat|tengok|buka)\b/)) return { a: 'viewProfile' };
 
   /* rules with a number or a switch */
   if (has(t, /\breset\b.*\bdemo\b/)) return { a: 'resetDemo' };

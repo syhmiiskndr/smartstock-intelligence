@@ -18,6 +18,11 @@ begin
   get diagnostics n = row_count; assert n = 0, 'cannot touch another user';
   begin update profiles set cover_url = other || '/c.jpg' where user_id = me; assert false, 'foreign path accepted'; exception when check_violation then null; end;
   begin update profiles set role = 'owner' where user_id = me; assert false, 'role changed'; exception when insufficient_privilege then null; end;
+  update profiles set username = 'p.one' where user_id = me;
+  begin update profiles set username = 'Bad Name' where user_id = me; assert false, 'bad username accepted'; exception when check_violation then null; end;
+  perform set_config('request.jwt.claim.sub', other::text, true); perform set_config('request.jwt.claims', json_build_object('sub', other)::text, true);
+  begin update profiles set username = 'p.one' where user_id = other; assert false, 'taken username accepted'; exception when unique_violation then null; end;
+  perform set_config('request.jwt.claim.sub', me::text, true); perform set_config('request.jwt.claims', json_build_object('sub', me)::text, true);
   insert into storage.objects(bucket_id, name) values ('profile-photos', me || '/a.jpg');
   begin insert into storage.objects(bucket_id, name) values ('profile-photos', other || '/a.jpg'); assert false, 'foreign folder accepted'; exception when insufficient_privilege then null; end;
   raise notice 'ok profile photos';

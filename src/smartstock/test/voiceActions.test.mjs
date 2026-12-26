@@ -13,7 +13,9 @@ assert.deepEqual(action('show the last 30 days'), { a: 'range', n: 30 });
 
 assert.deepEqual(action('tukar gambar profil'), { a: 'photo', kind: 'avatar' });
 assert.deepEqual(action('change my cover photo'), { a: 'photo', kind: 'cover' });
-assert.equal(action('upload a photo').a, 'upload'); // fruit photo, not the profile
+assert.equal(action('upload a photo').a, 'upload');
+assert.equal(action('change my username').a, 'editName');
+assert.equal(action('tunjuk profil aina').a, 'viewProfile'); // fruit photo, not the profile
 
 /* ordinary stock commands stay ordinary */
 for (const t of ['order 20 kg guava', 'order 20 kilo jambu', 'receive 10 kg guava', 'terima 10 kilo jambu', 'waste 1 kg guava', 'buang 1 kilo jambu',

@@ -1068,3 +1068,7 @@
 #ss-root .pf .pf-row,#ss-root .pf-row{display:flex;width:100%;text-align:left;justify-content:space-between;align-items:center;gap:12px;padding:13px 16px;min-height:60px;border-bottom:1px solid var(--line)}
 #ss-root .pf-row:last-child{border-bottom:0}#ss-root .pf-row small{display:block;color:var(--ink-2);font-size:13px;overflow-wrap:anywhere}#ss-root .pf-row b{color:#ff3d8b;font-size:14px}
 #ss-root .pf .pf-out{display:block;width:100%;margin-top:18px;min-height:50px;border-radius:16px;border:1px solid rgba(255,69,58,.6);color:#ff6961;font-weight:600}
+#ss-root .pf .pf-cam.back{right:auto;left:10px}
+#ss-root div.pf-av{position:relative;width:94px;height:94px;border-radius:50%;background:linear-gradient(135deg,#ff3d8b,#ffb13d);padding:4px}
+#ss-root .pf-team span{display:block;flex:none;text-align:center;font-size:12px;color:var(--ink-2)}
+#ss-root .pf h2.h2{margin:18px 14px 0}

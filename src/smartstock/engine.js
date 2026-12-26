@@ -103,7 +103,7 @@ export function mountVoiceApp(host, opts = {}) {
   if(!S.an)S.an={metric:'cost',range:30,cmp:true,fc:true,cat:null};
   if(!S.pl)S.pl={sel:null,day:0,used:{},filter:null,playing:false,shown:0,toast:''};
   /* clear everything that belongs to the signed-in company (used on sign-out) */
-  function clearData(){S.photos=null;S.mine=[];S.pfTab='act';
+  function clearData(){S.photos=null;S.records=[];S.viewId=null;S.pfTab='act';
    P.length=0;Object.assign(S,{daily:null,use:{},series:[],requests:[],waste:[],tasks:[],moves:[],orders:[],live:false,me:null,team:null,vendors:null,expired:null,authMode:null});
    S.notes=[];Object.assign(S.rules,{adminFinance:false,limit:15,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3,lowAlert:true,expAlert:true,anomaly:true,confirm:true});S.auditV=null;S.pl.sel=null;S.pl.used={};
   }
@@ -116,7 +116,7 @@ export function mountVoiceApp(host, opts = {}) {
    return m?{tone:m[0],title:m[1],body:m[2],t,read:false,db:true,aid:a.id}:null;
   }
   function applyData(d){
-   DB.syncStart(freshen);S.photos=d.photos;S.mine=d.mine;
+   DB.syncStart(freshen);S.photos=d.photos;S.records=d.records;
    P.length=0;P.push(...d.products);
    P.forEach(p=>{p.sup=p.sup||L('No supplier yet','Belum ada pembekal')});
    Object.assign(S,{daily:d.daily,use:d.use,series:d.series,moves:d.moves,waste:d.waste,requests:d.requests,orders:d.orders,tasks:d.tasks||[],live:true,me:d.me,team:d.team,vendors:d.vendors,expired:d.expired});
@@ -259,9 +259,11 @@ export function mountVoiceApp(host, opts = {}) {
       persist:true,actions:[{label:L('Done','Selesai'),kind:'ok',fn:hidePanel}]})).catch(e=>notify('bad',L('Not created','Tidak dicipta'),String(e.message||e)));
     panel({state:L('Invite','Jemputan'),title:L('Invite a team member','Jemput ahli pasukan'),body:L('Pick the role they will have.','Pilih peranan mereka.'),persist:true,
      actions:[{label:L('Staff','Staf'),kind:'ok',fn:()=>mk('staff')},...(own?[{label:'Admin',fn:()=>mk('admin')}]:[])]});
-   }else if(k==='member'&&own){
+   }else if(k==='member'&&!own){openMember(arg);
+   }else if(k==='member'){
     const m=(S.team||[]).find(x=>x.id===arg);if(!m||m.id===S.me.id)return;
     panel({state:roleName(m.role),title:m.name,body:m.email||'',persist:true,actions:[
+     {label:L('View profile','Lihat profil'),fn:()=>openMember(m.id)},
      ...(m.role!=='admin'?[{label:L('Make admin','Jadikan admin'),fn:()=>ppDone(DB.setMember(m.id,'admin',m.active),L('Role updated','Peranan dikemas kini'))}]:[]),
      ...(m.role!=='staff'?[{label:L('Make staff','Jadikan staf'),fn:()=>ppDone(DB.setMember(m.id,'staff',m.active),L('Role updated','Peranan dikemas kini'))}]:[]),
      {label:m.active?L('Deactivate','Nyahaktif'):L('Reactivate','Aktifkan semula'),fn:()=>ppDone(DB.setMember(m.id,m.role,!m.active),L('Updated','Dikemas kini'))}]});
@@ -458,7 +460,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function go(scene){
    if(!allowed(scene))return deny();
-   S.scene=scene;closeMenu();if(scene==='audit'&&S.live)loadAudit(true);render(true);if(opts.onNavigate)opts.onNavigate(scene);
+   S.scene=scene;S.viewId=null;closeMenu();if(scene==='audit'&&S.live)loadAudit(true);render(true);if(opts.onNavigate)opts.onNavigate(scene);
   }
   /* activity log: manager-only feed from the database, loaded 60 at a time */
   function loadAudit(reset){
@@ -787,6 +789,7 @@ export function mountVoiceApp(host, opts = {}) {
    if(a==='help'){logIt('Help','Bantuan');showHelp(t);return true}
    if(a==='photo'){logIt('Change photo','Tukar gambar');go('profile');if(!photosReady())return true; // browsers only open the file chooser from a real tap
     return note(L('Tap to choose a photo.','Tekan untuk pilih gambar.'),{persist:true,actions:[{label:L('Choose a photo','Pilih gambar'),kind:'ok',fn:()=>{hidePanel();pickPhoto(c.kind)}}]})}
+   if(a==='viewProfile'){const m=named((S.team||[]).filter(x=>!S.me||x.id!==S.me.id),t,x=>x.name)||(S.team||[]).find(x=>x.username&&t.includes(x.username));if(!m)return false;logIt('View profile','Lihat profil');openMember(m.id);return true}
    if(a==='editName'){logIt('Change name','Tukar nama');go('profile');editName();return true}
    if(a==='close'){hidePanel();closeDrawer();closeMenu();S.draft=null;return true}
    if(a==='notes'){logIt('Notifications','Notifikasi');showNotes();return true}
@@ -1788,10 +1791,15 @@ export function mountVoiceApp(host, opts = {}) {
    ppDone(shrink(file,PHOTO[kind]).then(data=>DB.setPhoto(kind,data,S.photos[kind+'Path'])),L('Photo saved','Gambar disimpan'));
   }
   function pickPhoto(kind){if(!photosReady())return;pickKind=kind;pickInput.click()}
+  /* another person's profile: the owner sees anyone, an admin sees staff */
+  const canSee=m=>!!m&&!!S.me&&m.id!==S.me.id&&(isOwner()||(isMgr()&&m.role==='staff'));
+  function openMember(id){const m=(S.team||[]).find(x=>x.id===id);if(!canSee(m))return deny();hidePanel();go('profile');S.viewId=id;refresh()}
   function editName(){
    if(!S.live)return photosReady();
-   fmPanel({state:L('Profile','Profil'),title:L('Your name','Nama anda'),html:`<label for="fm-name">${L('Name','Nama')}</label><input id="fm-name" value="${esc(who())}" maxlength="60" autocomplete="name">`,
-    cta:L('Save','Simpan'),check:v=>v.name?'':L('Type your name.','Taip nama anda.'),run:v=>DB.setName(v.name),done:L('Name saved','Nama disimpan')});
+   const user=S.photos?`<label for="fm-user">Username</label><input id="fm-user" value="${esc(S.photos.username)}" maxlength="20" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="aina.99">`:'';
+   fmPanel({state:L('Profile','Profil'),title:user?L('Your name and username','Nama dan username'):L('Your name','Nama anda'),html:`<label for="fm-name">${L('Full name','Nama penuh')}</label><input id="fm-name" value="${esc(who())}" maxlength="60" autocomplete="name">${user}`,
+    cta:L('Save','Simpan'),check:v=>!v.name?L('Type your name.','Taip nama anda.'):v.user&&!/^[a-z0-9_.]{3,20}$/.test(v.user.toLowerCase())?L('Username: 3 to 20 letters, numbers, dot or underscore.','Username: 3 hingga 20 huruf, nombor, titik atau _.'):'',
+    run:v=>DB.setNames(v.name,v.user===undefined?undefined:v.user.toLowerCase()),done:L('Profile saved','Profil disimpan')});
   }
   const askLogout=said=>ask({state:L('Log out','Log keluar'),said,title:L('Log out now?','Log keluar sekarang?'),yes:L('Log out','Log keluar')},logout);
   track(document,'click',e=>{
@@ -1801,7 +1809,8 @@ export function mountVoiceApp(host, opts = {}) {
    else if(a==='avatar'||a==='cover')pickPhoto(a);
    else if(a==='name')editName();
    else if(a==='lang'){setLang(S.lang==='ms'?'en':'ms');refresh()}
-   else if(a==='people')go('people');
+   else if(a.startsWith('see:'))openMember(a.slice(4));
+   else if(a==='back')go('profile');
    else if(a==='logout')askLogout();
    else if(a==='rmphoto'&&photosReady())ask({state:L('Photos','Gambar'),tone:'warn',title:L('Remove your photo and cover?','Buang gambar profil dan cover?'),yes:L('Remove','Buang')},
     ()=>ppDone(Promise.all(['avatar','cover'].filter(k=>S.photos[k+'Path']).map(k=>DB.setPhoto(k,null,S.photos[k+'Path']))),L('Photos removed','Gambar dibuang')));
@@ -1846,6 +1855,7 @@ export function mountVoiceApp(host, opts = {}) {
     get reqTitle(){return reqTitle},
     get byName(){return byName},
     get dayStr(){return dayStr},
+    get canSee(){return canSee},
     get reqReason(){return reqReason},
     get orderTracking(){return orderTracking}
   };

@@ -216,9 +216,9 @@ export async function loadAll() {
     }
   }
 
-  // the signed-in person's own records of the last 14 days (Profile page)
-  const mine = tx.filter((t) => t.user_id === user.id && t.batches && pid[t.batches.product_id] && ['usage', 'receive', 'waste'].includes(t.transaction_type))
-    .map((t) => ({ p: pid[t.batches.product_id].id, type: t.transaction_type, q: Math.abs(num(t.quantity_change)), at: t.created_at, note: t.notes || '' }));
+  // who recorded what in the last 14 days (Profile page). shortcut: the same 1000-row limit as tx, raise it for a busy shop
+  const records = tx.filter((t) => t.batches && pid[t.batches.product_id] && ['usage', 'receive', 'waste'].includes(t.transaction_type))
+    .map((t) => ({ uid: t.user_id, p: pid[t.batches.product_id].id, type: t.transaction_type, q: Math.abs(num(t.quantity_change)), at: t.created_at, note: t.notes || '' }));
 
   // daily numbers for every chart: from daily_metrics (0007). Before 0007 is run, fall back to the 14 days already loaded.
   let daily;
@@ -288,13 +288,13 @@ export async function loadAll() {
   const vendorsOut = vend.map((v) => ({ id: v.vendor_id, name: v.vendor_name, contact: v.contact_person_name || '', phone: v.phone_number || '',
     lead: v.lead_time_days == null ? 2 : v.lead_time_days, items: [...(items[v.vendor_id] || [])] }));
 
-  const ph = await supabase.from('profiles').select('user_id, avatar_url, cover_url');
+  const ph = await supabase.from('profiles').select('user_id, avatar_url, cover_url, username');
   const photoBy = Object.fromEntries((ph.data || []).map((r) => [r.user_id, r]));
   const mePh = photoBy[user.id] || {};
-  const photos = ph.error ? null : { avatar: photoUrl(mePh.avatar_url), cover: photoUrl(mePh.cover_url), avatarPath: mePh.avatar_url || '', coverPath: mePh.cover_url || '' };
+  const photos = ph.error ? null : { avatar: photoUrl(mePh.avatar_url), cover: photoUrl(mePh.cover_url), avatarPath: mePh.avatar_url || '', coverPath: mePh.cover_url || '', username: mePh.username || '' };
 
   return {
-    photos, mine,
+    photos, records,
     vendors: vendorsOut, requests, orders, alerts, expired,
     me: { id: user.id, companyId: meRow.company_id, name: meRow.full_name || 'You', role: meRow.role, company: (comp[0] && comp[0].company_name) || '', isDemo: !!(comp[0] && comp[0].is_demo) },
     products, use, series, moves, waste, daily, tasks,
@@ -304,7 +304,7 @@ export async function loadAll() {
       autoCap: st.auto_order_daily_cap == null ? 500 : num(st.auto_order_daily_cap), expDays: num(st.expiring_soon_days) || 3,
       lowAlert: st.low_alert !== false, expAlert: st.expiry_alert !== false, anomaly: st.flag_anomaly !== false, confirm: st.confirm_voice !== false,
     },
-    team: prof.map((p) => ({ photo: photoUrl((photoBy[p.user_id] || {}).avatar_url), id: p.user_id, name: p.full_name || p.email || 'Member', role: p.role, active: p.is_active !== false, email: p.email || '' })),
+    team: prof.map((p) => ({ photo: photoUrl((photoBy[p.user_id] || {}).avatar_url), cover: photoUrl((photoBy[p.user_id] || {}).cover_url), username: (photoBy[p.user_id] || {}).username || '', id: p.user_id, name: p.full_name || p.email || 'Member', role: p.role, active: p.is_active !== false, email: p.email || '' })),
   };
 }
 
@@ -416,7 +416,11 @@ export const setMember = (id, role, active) => rpc('set_member', { p_user: id, p
 /* ---- your own profile: name, photo, cover. Photos live in your own folder of the public bucket profile-photos (0020) ---- */
 export const photoUrl = (path) => (path ? supabase.storage.from('profile-photos').getPublicUrl(path).data.publicUrl : '');
 const ownRow = async (patch) => { const u = await currentUser(); must(await supabase.from('profiles').update(patch).eq('user_id', u.id)); };
-export const setName = (name) => ownRow({ full_name: name });
+/* username is left out before 0020 is run; '' clears it */
+export async function setNames(name, username) {
+  try { await ownRow({ full_name: name, ...(username === undefined ? {} : { username: username || null }) }); }
+  catch (e) { throw /duplicate|unique/i.test(e.message) ? new Error('That username is taken.') : e; }
+}
 /* kind: 'avatar' | 'cover'; dataUrl null = back to the default. The old file is removed after the new one is saved. */
 export async function setPhoto(kind, dataUrl, oldPath) {
   let path = null;

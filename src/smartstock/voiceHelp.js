@@ -2,7 +2,7 @@
    {a} is the company's first item. Every sentence here must work; keep it that way when adding one. */
 export const HELP = {
   any: [['We used 2 kg {a}', 'Guna 2 kilo {a}', ''], ['Price of {a}', 'Berapa harga {a}', '']],
-  profile: [['Change my profile photo', 'Tukar gambar profil', ''], ['Change my cover photo', 'Tukar gambar cover', ''], ['Change my name', 'Tukar nama saya', ''], ['Log out', 'Log keluar', '']],
+  profile: [['Change my profile photo', 'Tukar gambar profil', ''], ['Change my cover photo', 'Tukar gambar cover', ''], ['Change my username', 'Tukar username saya', ''], ['Log out', 'Log keluar', '']],
   home: [['Give me a summary', 'Ringkasan hari ini', ''], ['Show all tasks', 'Tunjuk semua tugas', ''], ['Add a task to wipe the shelves', 'Tambah tugas lap rak', 'm'],
     ['Fix everything', 'Selesaikan semua', 'm'], ['Play the next 7 days', 'Mainkan ramalan 7 hari', 'm']],
   stock: [['How much {a} is left', '{a} tinggal berapa', ''], ['When does {a} expire', 'Bila {a} luput', ''], ['Receive stock', 'Terima stok', ''], ['Add a new item', 'Tambah item baru', 'm'],
