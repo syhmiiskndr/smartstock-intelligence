@@ -1022,3 +1022,8 @@
 /* receive sheet: tall enough to show the short-delivery note; primary action in the brand pink */
 #ss-root .panel:has(.rc-head){max-height:calc(100dvh - 160px - env(safe-area-inset-bottom,0px))}
 #ss-root .panel:has(.rc-head) .btn.ok{background:#FF3D8B;color:#fff}
+/* "What can I say": this page's sentences as tappable lines, other pages as small pills */
+#ss-root .p-chips .chip.line{flex:1 0 100%;display:flex;align-items:center;gap:10px;text-align:left;border-radius:14px;min-height:44px}
+#ss-root .p-chips .chip.line svg{flex:none;color:var(--accent)}
+#ss-root .p-chips .chip.line:hover{transform:none}
+#ss-root .p-chips .p-head{flex:1 0 100%;margin-top:10px;font-size:13px;color:var(--ink-2)}

@@ -10,6 +10,8 @@ import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
 import { special } from './voiceIntent.js';
+import { action } from './voiceActions.js';
+import { HELP } from './voiceHelp.js';
 import { wireImagePicker, imagePickerHtml } from './itemImage.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
 import { smartScan, targetCheck, targetMessage, scaleWeight, shopWeights, isMixed } from './visionFlow.js';
@@ -473,9 +475,9 @@ export function mountVoiceApp(host, opts = {}) {
    }catch(e){}
   }
   function panel(o){
-   clearTimeout(panelTimer);acts=[];
+   clearTimeout(panelTimer);acts=[];S.ok=(o.actions||[]).find(c=>c.kind==='ok')||null;
    if(S.speakNext&&o.speak!==false){S.speakNext=false;say(o.speak||[o.title,o.big,o.body].filter(Boolean).map(x=>String(x).replace(/[.\s]+$/,'')).join('. '))}
-   const chips=(o.chips||[]).map(c=>{acts.push(c);return `<button class="chip" data-i="${acts.length-1}">${esc(c.label)}</button>`}).join('');
+   const chips=(o.chips||[]).map(c=>{acts.push(c);return `${c.head?`<span class="p-head">${esc(c.head)}</span>`:''}<button class="chip ${c.cls||''}" data-i="${acts.length-1}">${c.cls==='line'?ic('mic',16):''}${esc(c.label)}</button>`}).join('');
    const btns=(o.actions||[]).map(c=>{acts.push(c);return `<button class="btn ${c.kind||''} ${o.bigBtn?'big':''}" data-i="${acts.length-1}" style="${c.kind==='ok'?'flex:1':''}">${esc(c.label)}</button>`}).join('');
    const facts=o.facts?`<div class="facts">${o.facts.map(([a,b])=>`<div><b>${esc(b)}</b><span>${esc(a)}</span></div>`).join('')}</div>`:'';
    panelEl.className='panel show '+(o.tone||'');panelEl.hidden=false;
@@ -484,13 +486,11 @@ export function mountVoiceApp(host, opts = {}) {
    ${o.body?`<p class="p-body">${esc(o.body)}</p>`:''}${facts}${o.html||''}${btns?`<div class="p-actions">${btns}</div>`:''}${chips?`<div class="p-chips">${chips}</div>`:''}`;
    if(!o.persist)panelTimer=setTimeout(hidePanel,o.ttl||9000);
   }
-  function hidePanel(){panelEl.classList.remove('show')}
+  function hidePanel(keep){panelEl.classList.remove('show');if(!keep){S.ok=null;acts=[]}}
   panelEl.addEventListener('click',e=>{
-   const drop=()=>{if(S.draft&&S.draft.run)S.draft=null};
-   if(e.target.closest('[data-close]')){drop();hidePanel();return}
+   if(e.target.closest('[data-close]')){hidePanel();return}
    const b=e.target.closest('[data-i]');if(!b)return;
    const a=acts[+b.dataset.i];if(!a)return;
-   drop();
    if(a.say)speakSim(a.say);else if(a.fn)a.fn();
   });
 
@@ -513,7 +513,7 @@ export function mountVoiceApp(host, opts = {}) {
   /* command popover (typed fallback) */
   const NOMIC=()=>L('Microphone is not available here. Type, or tap a phrase to simulate voice.','Mikrofon tidak aktif di sini. Taip atau tekan frasa untuk demo suara.');
   function openCmd(note){
-   closeMenu();hidePanel();cmdEl.hidden=false;void cmdEl.offsetWidth;cmdEl.classList.add('show');
+   closeMenu();hidePanel(true);cmdEl.hidden=false;void cmdEl.offsetWidth;cmdEl.classList.add('show');
    $('#cmd-note').textContent=note||L('Type a command, or tap a phrase.','Taip arahan atau tekan satu frasa.');
    $('#cmd-chips').innerHTML=examples().map(x=>`<button type="button" class="chip" data-say="${esc(x)}">${esc(x)}</button>`).join('');
    setTimeout(()=>$('#cmd-input').focus({preventScroll:true}),50);
@@ -526,7 +526,7 @@ export function mountVoiceApp(host, opts = {}) {
   /* voice: simulated (works everywhere) and real (Web Speech API when the page may use the mic) */
   function speakSim(text){
    return new Promise(res=>{
-    closeCmd();closeMenu();hidePanel();clearInterval(typing);setOrb('listening');
+    closeCmd();closeMenu();hidePanel(true);clearInterval(typing);setOrb('listening');
     let i=0;const step=Math.max(18,Math.min(45,1300/text.length));
     typing=setInterval(()=>{i++;setHint('“'+text.slice(0,i)+'”',true);
      if(i>=text.length){clearInterval(typing);setOrb('processing');setTimeout(()=>{setOrb('idle');setHint('');run(text,'voice');startHints();res()},450)}},step);
@@ -545,7 +545,7 @@ export function mountVoiceApp(host, opts = {}) {
   async function listenRecorded(){
    const seq=++listenSeq;stopRec();if(rc){rc.cancel();rc=null}
    try{
-    dbg('rec: start');setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel();
+    dbg('rec: start');setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel(true);
     const r=await startRecording({onAutoStop:()=>{if(rc===r)finishRecorded()}});
     if(seq!==listenSeq){r.cancel();return}
     rc=r;
@@ -579,7 +579,7 @@ export function mountVoiceApp(host, opts = {}) {
      const me=rec=new SR();me.lang=S.lang==='ms'?'ms-MY':'en-US';me.interimResults=true;me.maxAlternatives=1;
      let final='',got=false;
      const giveUp=()=>{if(rec!==me||got)return;dbg('gave up after 9 s');got=true;stopRec();setOrb('idle');startHints();panel({state:L("Didn't catch that",'Tak dengar'),tone:'bad',title:L('No speech detected. Tap the mic and try again.','Tiada suara dikesan. Tekan mikrofon dan cuba lagi.'),ttl:4000})};
-     me.onstart=()=>{dbg('onstart');setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel();clearTimeout(recTimer);recTimer=setTimeout(giveUp,9000)};
+     me.onstart=()=>{dbg('onstart');setOrb('listening');setHint(L('Listening…','Mendengar…'),true);hidePanel(true);clearTimeout(recTimer);recTimer=setTimeout(giveUp,9000)};
      me.onresult=e=>{clearTimeout(recTimer);let t='';for(const r of e.results){t+=r[0].transcript;if(r.isFinal)final=t}dbg('result: '+t+(final?' [final]':''));setHint('“'+t+'”',true)};
      me.onerror=e=>{dbg('error: '+e.error);clearTimeout(recTimer);got=true;setOrb('idle');startHints();
       if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){S.micBlocked=true;openCmd(NOMIC())}
@@ -650,10 +650,8 @@ export function mountVoiceApp(host, opts = {}) {
 
   /* a question with Cancel / Yes, answerable by tap or by saying betul / batal */
   function ask(o,run){
-   const go=()=>{S.draft=null;hidePanel();run()};
-   panel({...o,persist:true,actions:[{label:o.no||L('Cancel','Batal'),fn:()=>{S.draft=null;hidePanel()}},{label:o.yes,kind:'ok',fn:go}],
+   panel({...o,persist:true,actions:[{label:o.no||L('Cancel','Batal'),fn:hidePanel},{label:o.yes,kind:'ok',fn:()=>{hidePanel();run()}}],
     html:(o.html||'')+`<span class="say" style="margin-top:12px">${L('or say','atau sebut')} <q>${L('confirm','betul')}</q></span>`});
-   S.draft={run:go,el:$('#panel').firstElementChild};
   }
   /* what voiceIntent.js recognised; false = not ours, let the normal rules read it */
   function doSpecial(c,item,text){
@@ -684,7 +682,7 @@ export function mountVoiceApp(host, opts = {}) {
     if(list.length>1)return ans({title:L('Which order?','Order yang mana?'),chips:list.slice(0,4).map(o=>({label:`PO #${o.no} ${pn(prod(o.item))}`,say:`${rc?L('receive','terima'):L('cancel','batalkan')} order ${o.no}`})),persist:true});
     const o=list[0],what=`${fq(o.qty)} ${U(prod(o.item).unit)} ${pn(prod(o.item))}`;
     if(!S.live)return ans({title:L('Orders can only be changed on a signed-in account.','Order hanya boleh diubah pada akaun yang log masuk.')});
-    if(rc){receiveSheet(o);S.draft={run:()=>ppDone(DB.receivePO(o.poId),L('Order received. Stock updated.','Order diterima. Stok dikemas kini.')),el:$('#panel').firstElementChild};return true}
+    if(rc){receiveSheet(o);return true}
     ask({state:`PO #${o.no}`,tone:'warn',said:text,title:L(`Cancel the order for ${what}?`,`Batalkan order ${what}?`),yes:L('Cancel order','Batal order'),no:L('Keep order','Kekalkan')},()=>ppDone(DB.cancelPO(o.poId),L('Order cancelled','Order dibatalkan')));return true}
    if(k==='activity'){log(text,L('Open ','Buka ')+navName('audit'),allowed('audit')?L('Navigated','Navigasi'):L('Not allowed','Tidak dibenarkan'));
     if(!allowed('audit')){deny();return true}
@@ -696,7 +694,7 @@ export function mountVoiceApp(host, opts = {}) {
     if(k==='expDays'&&!days.includes(c.days))return ans({tone:'warn',title:L(`Choose ${days.join(', ')} days.`,`Pilih ${days.join(', ')} hari.`)});
     if(k==='autonomy'&&c.level==='auto'){
      if(S.rules.autonomy==='auto')return ans({title:L('Auto-order is already on.','Auto-order sudah dihidupkan.')});
-     pickAutonomy('auto');S.draft={run:()=>{hidePanel();setRule({autonomy:'auto'})},el:$('#panel').firstElementChild};return true}
+     pickAutonomy('auto');return true}
     const patch=k==='autonomy'?{autonomy:c.level}:k==='expDays'?{expDays:c.days}:{[c.rule]:c.on};
     const NAMES={lowAlert:L('low-stock alerts','amaran stok rendah'),expAlert:L('expiry alerts','amaran luput'),adminFinance:L('admins seeing costs','admin nampak kos')};
     const what=k==='autonomy'?(c.level==='draft'?L('Set reordering to draft orders','Tukar kepada draf order'):L('Set reordering to suggest only','Tukar kepada cadang sahaja'))
@@ -711,17 +709,183 @@ export function mountVoiceApp(host, opts = {}) {
    return false;
   }
 
+  /* ---- the open panel, by voice: press a button by saying it, "confirm" / "cancel", or fill in a form ---- */
+  function answerPanel(text,t){
+   if(!acts.length&&!S.ok)return false;
+   const press=a=>{panelEl.classList.add('show');panelEl.hidden=false;if(a.say)speakSim(a.say);else a.fn();return true};
+   const named=acts.find(a=>norm(a.label)===t);
+   if(named)return press(named);
+   if(!S.ok)return false;
+   if(/^(ya|yes|betul|ok|okay|confirm|sahkan|setuju|boleh|correct|save|simpan|add|tambah)$/.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return press(S.ok)}
+   if(/^(batal|cancel|tak|tidak|no|jangan)$/.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));S.ok=null;acts=[];cancelDraft();return true}
+   return fillForm(text);
+  }
+  const FIELDS=[[['name','title'],'name|nama|title|tajuk'],[['contact'],'contact person|contact|orang'],[['phone'],'phone number|phone|telefon|nombor'],[['lead'],'delivery days|delivery time|lead|penghantaran'],
+   [['reorder'],'reorder level|reorder|paras'],[['shelf'],'shelf life|hayat'],[['price'],'selling price|price|harga jual|harga'],[['cost','rc-cost'],'unit cost|cost|kos'],[['stock'],'opening stock|stok permulaan'],
+   [['qty','rc-qty'],'quantity|qty|kuantiti|arrived|sampai'],[['expiry','rc-exp','due'],'expiry date|expiry|expires|luput|due date|due|tarikh'],[['vendor'],'supplier|pembekal'],[['item'],'item|barang'],[['unit'],'unit'],[['who'],'for|untuk'],[['prio'],'priority|keutamaan']];
+  function fillForm(text){
+   if(!$('#panel .fm'))return false;
+   const box=id=>$('#fm-'+id)||(id==='rc-qty'?$('#rc-qty'):null);
+   const set=(el,v)=>{el.value=v;el.dispatchEvent(new Event('input',{bubbles:true}));el.dispatchEvent(new Event('change',{bubbles:true}));panelEl.classList.add('show');panelEl.hidden=false;
+    el.scrollIntoView({block:'nearest'});log(text,L('Fill in form','Isi borang'),L('Done','Dilaksana'));return true};
+   const clean=text.replace(/[.!?]+$/,'');
+   for(const [ids,words] of FIELDS){
+    const m=clean.match(new RegExp('^(?:set |tukar )?(?:'+words+')\\b\\s*(?:is |ialah |to |jadi |:)?\\s*(.+)$','i'));if(!m)continue;
+    const el=ids.map(box).find(Boolean);if(!el)continue;
+    const v=m[1].trim(),n=findQty(norm(v));
+    if(el.tagName==='SELECT'){const o=[...el.options].find(o=>norm(o.textContent).includes(norm(v)));return o?set(el,o.value):false}
+    if(el.type==='tel')return set(el,v.replace(/[^\d+]/g,''));
+    if(el.type==='date'){const days=/tomorrow|esok/i.test(v)?1:n&&/day|hari/i.test(v)?n.n:null;return days?set(el,DB.addDays(new Date().toLocaleDateString('en-CA'),days)):false}
+    if(el.type==='number'){const d=v.match(/\d+(?:\.\d+)?/);return d?set(el,d[0]):n?set(el,String(n.n)):false}
+    return set(el,v.charAt(0).toUpperCase()+v.slice(1));
+   }
+   /* stock count: "guava 5" */
+   const it=findItem(norm(text)),q=findQty(norm(text)),el=it&&q&&$('#fm-c-'+prod(it).dbId);
+   return el?set(el,String(q.n)):false;
+  }
+
+  /* which of these did the sentence name? most matching words wins, a tie means none */
+  function named(list,t,label){
+   const sc=list.map(x=>({x,n:norm(label(x)).split(' ').filter(w=>w.length>2&&t.split(' ').includes(w)).length})).filter(y=>y.n).sort((a,b)=>b.n-a.n);
+   return sc.length&&(sc.length===1||sc[0].n>sc[1].n)?sc[0].x:null;
+  }
+
+  function doAction(c,item,text,t){
+   const a=c.a,p=item&&prod(item);
+   const note=(title,o)=>(panel({state:L('Answer','Jawapan'),said:text,title,ttl:9000,...o}),true);
+   const logIt=(en,ms)=>log(text,L(en,ms),L('Done','Dilaksana'));
+   const only=(ok,en,ms)=>{if(ok)return true;note(L(en,ms),{state:L('No access','Tiada akses'),tone:'bad'});return false};
+   const mgr=()=>only(isMgr(),'Only admins can do that.','Hanya admin boleh buat itu.');
+   const own=()=>only(isOwner(),'Only the owner can do that.','Hanya pemilik boleh buat itu.');
+   /* go to the page, then press its button; wait a moment for data that is still loading */
+   const press=(scene,sel,missing,times=1)=>{
+    if(!allowed(scene)){deny();return true}
+    hidePanel();if(S.scene!==scene)go(scene);
+    let tries=0;const tap=()=>{const el=$(sel);
+     if(el&&!el.disabled){el.click();if(--times>0)setTimeout(tap,60);return}
+     if(!el&&tries++<20)return setTimeout(tap,150);
+     note(missing||L('That is not available right now.','Itu tidak tersedia sekarang.'),{tone:'warn'})};
+    tap();return true};
+   const form=(act,fill)=>{if(!S.live)return note(L('This needs a signed-in account.','Ini perlukan akaun yang log masuk.'));hidePanel();closeDrawer();ppAct(act);
+    for(const [id,v] of Object.entries(fill||{})){const el=$('#fm-'+id);if(el&&v!=null&&v!=='')el.value=id==='name'||id==='title'?String(v).charAt(0).toUpperCase()+String(v).slice(1):String(v)}return true};
+   const which=(list,label,sayFor,title)=>note(title,{chips:list.slice(0,6).map(x=>({label:label(x),say:sayFor(x)})),persist:true});
+
+   if(a==='help'){logIt('Help','Bantuan');showHelp(t);return true}
+   if(a==='close'){hidePanel();closeDrawer();closeMenu();S.draft=null;return true}
+   if(a==='notes'){logIt('Notifications','Notifikasi');showNotes();return true}
+   if(a==='trail'){logIt('Command trail','Jejak arahan');showAudit();return true}
+
+   if(a==='addTask'){if(!mgr())return true;logIt('Add task','Tambah tugas');return form('addtask',{title:c.title})}
+   if(a==='delTask'||a==='doneTask'){
+    const open=S.tasks.filter(x=>a==='delTask'?x.kind==='manual':!x.done),k=named(open,t,taskText)||(open.length===1&&/\b(task|tugas)\b/.test(t)?open[0]:null);
+    if(a==='delTask'){if(!mgr())return true;
+     if(!open.length)return note(L('No task of your own to remove.','Tiada tugas sendiri untuk dibuang.'));
+     if(!k)return which(open,taskText,x=>L('delete the task ','buang tugas ')+taskText(x),L('Which task?','Tugas yang mana?'));
+     logIt('Remove task','Buang tugas');return form('deltask:'+k.id)}
+    if(!k)return /\b(task|tugas|mark|tandakan)\b/.test(t)&&open.length?which(open,taskText,x=>L('mark done ','tandakan siap ')+taskText(x),L('Which task is done?','Tugas mana yang siap?')):false;
+    logIt('Complete task','Siapkan tugas');k.done=true;refresh();dbw(()=>DB.completeTask(k.id,true));return note(L('Task done.','Tugas siap.'),{tone:'ok'})}
+   if(a==='showTasks'){logIt('Show tasks','Tunjuk tugas');if(S.role==='staff'){go('home');return true}S.tasksAll=true;go('home');refresh();
+    setTimeout(()=>{const el=$('#stage .tasks');if(el)el.scrollIntoView({behavior:'smooth',block:'center'});else note(S.tasks.length?L(`${S.tasks.filter(x=>!x.done).length} tasks open`,`${S.tasks.filter(x=>!x.done).length} tugas belum siap`):L('No tasks right now.','Tiada tugas sekarang.'),{facts:S.tasks.slice(0,4).map(x=>[x.done?L('done','siap'):L('open','belum'),taskText(x)]),persist:true})},60);return true}
+
+   if(a==='fixAll'){if(!mgr())return true;logIt('Fix everything','Selesaikan semua');return press('home','#stage [data-pl="fix"]')}
+   if(a==='play'){if(!mgr())return true;logIt('Play forecast','Main ramalan');return press('home','#stage [data-pl="play"]')}
+
+   if(a==='phone'){const v=named(S.vendors||[],t,x=>x.name);if(!v)return false;if(!mgr())return true;
+    return note(v.phone?`${v.name}: ${v.phone}`:L(`${v.name} has no phone number yet.`,`${v.name} belum ada nombor telefon.`),{persist:true,facts:v.contact?[[L('contact','orang'),v.contact]]:[]})}
+   if(a==='supplierOf'){if(!p)return false;const v=(S.vendors||[]).find(x=>String(x.id)===String(p.supId));
+    return note(p.supId?L(`${pn(p)} comes from ${p.sup}`,`${pn(p)} daripada ${p.sup}`):L(`${pn(p)} has no supplier yet.`,`${pn(p)} belum ada pembekal.`),{persist:true,facts:v&&v.phone&&isMgr()?[[L('phone','telefon'),v.phone]]:[]})}
+   if(a==='addSupplier'){if(!mgr())return true;logIt('Add supplier','Tambah pembekal');return form('addsup',{name:c.name})}
+   if(a==='editSupplier'||a==='delSupplier'){if(!mgr())return true;const v=named(S.vendors||[],t,x=>x.name),del=a==='delSupplier';
+    if(!v)return which(S.vendors||[],x=>x.name,x=>(del?L('remove supplier ','buang pembekal '):L('edit supplier ','edit pembekal '))+x.name,L('Which supplier?','Pembekal yang mana?'));
+    logIt(del?'Remove supplier':'Edit supplier',del?'Buang pembekal':'Edit pembekal');return form((del?'delsup:':'editsup:')+v.id)}
+
+   if(a==='invite'){if(!mgr())return true;if(c.role==='admin'&&!own())return true;logIt('Invite','Jemput');form('invite');
+    if(c.role){const b=acts.find(x=>norm(x.label)===(c.role==='admin'?'admin':norm(L('Staff','Staf'))));if(b)b.fn()}return true}
+   if(a==='member'){const m=named((S.team||[]).filter(x=>!S.me||x.id!==S.me.id),t,x=>x.name);if(!m)return false;if(!own())return true;
+    const role=c.role||m.role,active=c.active===undefined?m.active:c.active;
+    logIt('Change member','Tukar ahli');ask({state:L('People','Orang'),tone:'warn',said:text,yes:L('Confirm','Betul'),
+     title:c.role?L(`Make ${m.name} ${roleName(role).toLowerCase()}?`,`Jadikan ${m.name} ${roleName(role).toLowerCase()}?`):active?L(`Reactivate ${m.name}?`,`Aktifkan semula ${m.name}?`):L(`Deactivate ${m.name}?`,`Nyahaktifkan ${m.name}?`)},
+     ()=>ppDone(DB.setMember(m.id,role,active),L('Updated','Dikemas kini')));return true}
+
+   if(a==='manage'){if(!mgr())return true;logIt('Manage items','Urus item');return form('manage')}
+   if(a==='addItem'){if(!mgr())return true;logIt('Add item','Tambah item');return form('addprod',{name:c.name})}
+   if(a==='editItem'||a==='delItem'||a==='setPrice'){if(!p)return false;if(!mgr())return true;
+    logIt(a==='delItem'?'Remove item':'Edit item',a==='delItem'?'Buang item':'Edit item');return form((a==='delItem'?'delprod:':'editprod:')+p.id,a==='setPrice'?{price:c.price}:null)}
+   if(a==='writeOff'){if(!mgr())return true;if(!(S.expired&&S.expired.n))return note(L('Nothing has expired.','Tiada stok yang luput.'));logIt('Write off','Tulis-off');return form('wexp')}
+   if(a==='count'){if(!mgr())return true;logIt('Stock count','Kiraan stok');return form('count',p&&findQty(t)?{['c-'+p.dbId]:findQty(t).n}:null)}
+   if(a==='receiveForm'){logIt('Receive form','Borang terima');return form(item?'recv:'+item:'recv')}
+
+   if(a==='scan'||a==='snap'){logIt('Scan','Imbas');const F=S.fresh,fw=fruitWord(t);if(fw)F.expect=fw;
+    if(S.scene==='fresh'&&F.stream){hidePanel();snap();return true}
+    hidePanel();if(S.scene!=='fresh')go('fresh');setTimeout(()=>scan(true),600);return true}
+   if(a==='upload'){logIt('Upload photo','Muat naik gambar');go('fresh'); // browsers only open the file chooser from a real tap
+    return note(L('Tap to choose a photo.','Tekan untuk pilih gambar.'),{persist:true,actions:[{label:L('Choose a photo','Pilih gambar'),kind:'ok',fn:()=>{hidePanel();stopCam();photoInput.click()}}]})}
+   const scanFirst=L('Scan a fruit first.','Imbas buah dahulu.');
+   if(a==='clearScan')return press('fresh','#stage [data-clear]',L('There is no result to clear.','Tiada keputusan untuk dipadam.'));
+   if(a==='scanStockIn'){logIt('Stock in from scan','Stok masuk dari scan');return press('fresh','#stage [data-stockin],#stage [data-stock-g]',scanFirst)}
+   if(a==='scanWaste'){logIt('Waste from scan','Sisa dari scan');return press('fresh','#stage [data-waste],#stage [data-waste-g]',L('No spoiled fruit in a scan yet.','Belum ada buah rosak dalam imbasan.'))}
+   if(a==='pieces'){const w=S.fresh.res&&S.fresh.res.weight;if(S.scene!=='fresh'||!w)return note(scanFirst,{tone:'warn'});
+    if(c.n<1||c.n>50)return note(L('Say 1 to 50 pieces.','Sebut 1 hingga 50 biji.'),{tone:'warn'});
+    const d=c.n-w.count;return d?press('fresh',`#stage [data-pieces="${d>0?1:-1}"]`,null,Math.abs(d)):true}
+
+   if(a==='cameraOff'){logIt('Stop camera','Tutup kamera');if(S.scene==='fresh'){stopCam();refresh()}else{stopWatch();if(S.scene==='watch')refresh()}return note(L('Camera off.','Kamera ditutup.'),{tone:'ok',ttl:3000})}
+   if(a==='detect'||a==='watchRole'||a==='disconnect'||a==='connect'||a==='shelfCount'){
+    if(!allowed('watch')){deny();return true}
+    const W=S.watch,D=W.det;
+    if(a==='shelfCount'){const s=D.on&&D.shelf.steady;if(!s)return note(L('Start detecting first, then ask again.','Mula pengesanan dahulu, lepas tu tanya lagi.'),{tone:'warn'});
+     const l=Object.entries(s).filter(([,n])=>n>0);return note(l.length?l.map(([n,v])=>`${v} ${n}`).join(', '):L('No fruit on the shelf.','Tiada buah atas rak.'))}
+    if(S.scene!=='watch'){hidePanel();go('watch')}
+    if(a==='watchRole'){logIt('Camera mode','Mod kamera');stopWatch();W.err='';W.role=c.role;refresh();return true}
+    if(a==='disconnect'){stopWatch();refresh();return true}
+    if(a==='connect'){viewWatch();return true}
+    logIt(c.on?'Start detecting':'Stop detecting',c.on?'Mula pengesanan':'Henti pengesanan');
+    if(c.on===D.on)return true;
+    if(c.on&&!W.stream){W.role='cam';startWatch(W.id).then(()=>{if(W.stream)setTimeout(toggleDetect,800)});return true}
+    toggleDetect();return true}
+
+   if(a==='csv')return press('audit','#stage a[download]',L('Nothing in this period to download.','Tiada apa untuk dimuat turun.'));
+   if(a==='more')return press('audit','#stage [data-alimit]',L('Everything is already showing.','Semua sudah dipaparkan.'));
+   if(a==='day'){const d=new Date();d.setDate(d.getDate()-c.back);const k=dayKey(d);
+    if(!allowed('audit')){deny();return true}
+    logIt('Activity','Aktiviti');hidePanel();if(S.scene!=='audit')go('audit');const A=S.auditV;if(A){A.period='day';A.date=k;A.limit=30;loadAudit(false);refresh()}return true}
+   if(a==='period')return press('audit',`#stage [data-aperiod="${c.period}"]`);
+   if(a==='range'){
+    if(/\b(cost|kos)\b/.test(t)||S.scene==='cost')return press('cost',`#stage [data-range="${c.n}"]`,L('Cost shows 7 or 30 days.','Kos papar 7 atau 30 hari.'));
+    if(S.scene==='audit')return press('audit',`#stage [data-aperiod="${c.n>7?'month':'week'}"]`);
+    logIt('Range','Julat');return press('analytics',`#stage [data-an-range="${c.n}"]`,L('Analytics shows 7, 30 or 60 days.','Analitik papar 7, 30 atau 60 hari.'))}
+   if(a==='metric'){logIt('Chart','Carta');return press('analytics',`#stage [data-an-metric="${c.metric}"]`)}
+   if(a==='toggle'){if(!allowed('analytics')){deny();return true}logIt('Chart','Carta');S.an[c.key]=c.on;hidePanel();S.scene==='analytics'?refresh():go('analytics');return true}
+   if(a==='focus'||a==='allItems'){if(a==='focus'&&!p)return false;if(!allowed('analytics')){if(a==='allItems')return false;deny();return true}
+    logIt('Analytics','Analitik');S.an.cat=a==='focus'?p.id:null;hidePanel();S.scene==='analytics'?refresh():go('analytics');return true}
+
+   if(a==='limit'){if(!own())return true;const max={limit:100,autoLimit:1000,autoCap:5000}[c.key];
+    if(c.n>max)return note(L(`The most is RM ${max}.`,`Paling banyak RM ${max}.`),{tone:'warn'});
+    const what={limit:L('write-off limit','had tulis-off'),autoLimit:L('largest auto order','order auto terbesar'),autoCap:L('daily spending cap','had belanja harian')}[c.key];
+    logIt('Change rule','Tukar tetapan');ask({state:L('Rules','Tetapan'),tone:'warn',said:text,title:L(`Set the ${what} to RM ${c.n}?`,`Tukar ${what} kepada RM ${c.n}?`),yes:L('Confirm','Betul')},()=>{setRule({[c.key]:c.n});notify('ok',L('Rule saved','Tetapan disimpan'),'')});return true}
+   if(a==='switch'){if(!own())return true;const what={confirm:L('confirm before recording','sahkan sebelum rekod'),anomaly:L('unusual usage flag','tanda penggunaan luar biasa')}[c.key];
+    logIt('Change rule','Tukar tetapan');ask({state:L('Rules','Tetapan'),tone:'warn',said:text,title:(c.on?L('Turn on ','Hidupkan '):L('Turn off ','Matikan '))+what+'?',yes:L('Confirm','Betul')},()=>{setRule({[c.key]:c.on});notify('ok',L('Rule saved','Tetapan disimpan'),'')});return true}
+   if(a==='resetDemo'){if(!own())return true;if(!(S.me&&S.me.isDemo))return note(L('Reset is only for the demo company.','Reset hanya untuk syarikat demo.'),{tone:'warn'});logIt('Reset demo','Reset demo');return form('resetdemo')}
+   return false;
+  }
+
+  /* what can I say: this page first, other pages one tap away; only what this role may do */
+  function showHelp(t){
+   const PAGE={home:['Home','Utama'],stock:['Stock','Stok'],fresh:['Freshness','Kesegaran'],watch:['Live Watch','Live Watch'],ops:['Approvals','Kelulusan'],people:['People','Orang'],analytics:['Analytics','Analitik'],cost:['Cost','Kos'],audit:['Activity','Aktiviti'],rules:['Rules','Tetapan']};
+   const can=who=>!who||(who==='m'?isMgr():isOwner());
+   const asked=NAVR.find(([sc,re])=>HELP[sc]&&re.test(t)),sc=asked&&allowed(asked[0])?asked[0]:(HELP[S.scene]&&allowed(S.scene)?S.scene:'home');
+   const lines=[...HELP[sc],...(sc==='home'?HELP.any:[])].filter(x=>can(x[2])).map(x=>liveHint(x[S.lang==='ms'?1:0]).replace(/^./,c=>c.toUpperCase()));
+   const others=Object.keys(PAGE).filter(k=>k!==sc&&allowed(k)&&HELP[k].some(x=>can(x[2])));
+   panel({state:L('What you can say','Apa boleh cakap'),title:L(...PAGE[sc]),persist:true,
+    chips:[...lines.map(x=>({label:x,say:x,cls:'line'})),...others.map((k,i)=>({label:L(...PAGE[k]),say:L('help ','bantuan ')+L(...PAGE[k]).toLowerCase(),head:i?'':L('Other pages','Page lain')}))]});
+  }
+
   function run(raw,src){
    const text=raw.trim();if(!text)return;const t=norm(text);
    S.speakNext=src==='voice';
+   if(!S.draft){if(answerPanel(text,t))return;S.ok=null;acts=[]} // any other command drops the open panel
    const d=S.draft;
    if(d){
-    if(d.run){S.draft=null;
-     if(d.el.isConnected){ // the command box hides the panel, so check it was not replaced; tapping any panel button or × drops it
-      if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}
-      if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return d.run()}
-     }}
-    else if(d.awaiting==='confirm'){if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return commit()}if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}}
+    if(d.awaiting==='confirm'){if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return commit()}if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}}
     else if(d.awaiting==='item'){const it=findItem(t);if(it){d.item=it;log(text,L('Pick item','Pilih item'),L('Accepted','Diterima'));return advance()}}
     else if(d.awaiting==='qty'){const q=findQty(t);if(q){d.qty=q.n;d.u=q.u;log(text,L('Pick quantity','Pilih kuantiti'),L('Accepted','Diterima'));return advance()}}
     S.draft=null;
@@ -740,6 +904,8 @@ export function mountVoiceApp(host, opts = {}) {
    }
    const sp=special(t);
    if(sp&&doSpecial(sp,item,text))return;
+   const ac=action(t);
+   if(ac&&doAction(ac,item,text,t))return;
    // question: what should we order
    if(!item&&!q&&/\b(perlu|patut|kena|should|need|what to|apa nak)\b/.test(t)&&/\b(beli|dibeli|membeli|order|diorder|tempah|ditempah|buy|purchase|reorder)\b/.test(t)){
     const low=P.filter(p=>p.qty<=p.reorder).sort((a,b)=>runDays(a)-runDays(b));
@@ -769,7 +935,9 @@ export function mountVoiceApp(host, opts = {}) {
    }
    // approvals
    if(!navVerb&&/\b(lulus|luluskan|approve|approved)\b/.test(t)&&pending().length||/\b(tolak|reject|decline)\b/.test(t)){
-    const ok=!/\b(tolak|reject|decline)\b/.test(t);log(text,ok?L('Approve','Lulus'):L('Reject','Tolak'),isMgr()?L('Done','Dilaksana'):L('Not allowed','Tidak dibenarkan'));return decide(ok,text);
+    const ok=!/\b(tolak|reject|decline)\b/.test(t),r=pending()[0];log(text,ok?L('Approve','Lulus'):L('Reject','Tolak'),isMgr()?L('Awaiting confirmation','Menunggu pengesahan'):L('Not allowed','Tidak dibenarkan'));
+    if(!isMgr()||!r)return decide(ok,text);
+    return ask({state:ok?L('Approve','Lulus'):L('Reject','Tolak'),tone:'warn',said:text,title:(ok?L('Approve: ','Lulus: '):L('Reject: ','Tolak: '))+reqTitle(r)+'?',yes:ok?L('Approve','Lulus'):L('Reject','Tolak')},()=>decide(ok,text));
    }
    // questions
    if(/\b(nilai|worth|value)\b/.test(t)&&/\b(stok|stock|inventori|inventory)\b/.test(t)){
