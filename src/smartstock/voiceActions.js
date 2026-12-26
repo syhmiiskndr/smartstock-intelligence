@@ -16,6 +16,13 @@ export function action(t) {
   if (has(t, /\b(command (history|trail)|jejak( arahan)?)\b/)) return { a: 'trail' };
   if (has(t, /\b(csv)\b/)) return { a: 'csv' };
 
+  /* own profile */
+  if (has(t, /\b(change|upload|edit|tukar|ubah|muat naik)\b/)) {
+    if (has(t, /\bcover\b/)) return { a: 'photo', kind: 'cover' };
+    if (has(t, /\b(profile|profil)\b/) && has(t, /\b(photo|picture|pic|gambar|foto)\b/)) return { a: 'photo', kind: 'avatar' };
+    if (has(t, /\b(my name|nama (saya|aku))\b/)) return { a: 'editName' };
+  }
+
   /* rules with a number or a switch */
   if (has(t, /\breset\b.*\bdemo\b/)) return { a: 'resetDemo' };
   if (has(t, /\b(limit|had|cap)\b/) && num(t) != null) {

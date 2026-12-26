@@ -11,6 +11,10 @@ assert.deepEqual(action('tukar had tulis off 30'), { a: 'limit', key: 'limit', n
 assert.deepEqual(action('stop detecting'), { a: 'detect', on: false });
 assert.deepEqual(action('show the last 30 days'), { a: 'range', n: 30 });
 
+assert.deepEqual(action('tukar gambar profil'), { a: 'photo', kind: 'avatar' });
+assert.deepEqual(action('change my cover photo'), { a: 'photo', kind: 'cover' });
+assert.equal(action('upload a photo').a, 'upload'); // fruit photo, not the profile
+
 /* ordinary stock commands stay ordinary */
 for (const t of ['order 20 kg guava', 'order 20 kilo jambu', 'receive 10 kg guava', 'terima 10 kilo jambu', 'waste 1 kg guava', 'buang 1 kilo jambu',
   'we used 2 kg guava', 'guna 2 kilo jambu', 'how much guava is left', 'why did costs rise', 'give me a summary', 'show low stock', 'open stock', 'buka rules',
