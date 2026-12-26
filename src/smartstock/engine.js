@@ -617,11 +617,6 @@ export function mountVoiceApp(host, opts = {}) {
   /* ---- audit ---- */
   function log(text,intent,status){S.audit.unshift({t:new Date(),who:S.role,text,intent,status});}
   const hhmm=d=>d.toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit'});
-  function showAudit(){
-   const cls=s=>/Rejected|Not allowed|Not understood|Ditolak|Tidak/.test(s)?'bad':/Awaiting|Menunggu/.test(s)?'warn':'ok';
-   const rows=S.audit.length?S.audit.slice(0,8).map(a=>`<div><time>${hhmm(a.t)}</time><span><b>${esc(a.text)}</b><br><span class="say" style="margin:0">${roleName(a.who)} · ${esc(a.intent)}</span></span><span class="pill ${cls(a.status)}">${esc(a.status)}</span></div>`).join(''):`<p class="p-body">${L('No commands yet. Every voice command is recorded here.','Belum ada arahan. Setiap arahan suara akan direkod di sini.')}</p>`;
-   panel({state:L('Command trail','Jejak arahan'),title:L('Who said what, and what happened','Siapa cakap apa, dan apa jadi'),html:`<div class="log">${rows}</div>`,persist:true});
-  }
 
   /* ---- language: parse Malay + English, always both ---- */
   const norm=t=>t.toLowerCase().replace(/[.,!?'"“”]/g,' ').replace(/\s+/g,' ').trim();
@@ -793,7 +788,6 @@ export function mountVoiceApp(host, opts = {}) {
    if(a==='editName'){logIt('Change name','Tukar nama');go('profile');editName();return true}
    if(a==='close'){hidePanel();closeDrawer();closeMenu();S.draft=null;return true}
    if(a==='notes'){logIt('Notifications','Notifikasi');showNotes();return true}
-   if(a==='trail'){logIt('Command trail','Jejak arahan');showAudit();return true}
 
    if(a==='addTask'){if(!mgr())return true;logIt('Add task','Tambah tugas');return form('addtask',{title:c.title})}
    if(a==='delTask'||a==='doneTask'){
@@ -1329,8 +1323,6 @@ export function mountVoiceApp(host, opts = {}) {
   /* ---- language, events ---- */
   function applyStatic(){
    document.documentElement.lang=S.lang==='ms'?'ms':'en';
-   $('#t-log').innerHTML=ic('clock',16)+`<span class="lbl">${L('Trail','Jejak')}</span>`;
-   $('#t-log').setAttribute('aria-label',L('Command trail','Jejak arahan'));
    $('#t-lang').innerHTML=ic('mic',16)+`<span>${S.lang==='ms'?'BM':'EN'}</span>`;
    $('#t-lang').title=L('Language for screen and microphone','Bahasa skrin dan mikrofon');
    $('#brand').setAttribute('aria-label',L('Home','Utama'));
@@ -1405,7 +1397,6 @@ export function mountVoiceApp(host, opts = {}) {
    if(b=t.closest('#stage [data-speak]'))return speakBrief();
   });
   $('#brand').onclick=()=>go('home');
-  $('#t-log').onclick=showAudit;
   $('#t-lang').onclick=()=>setLang(S.lang==='ms'?'en':'ms');
   $('#b-menu').innerHTML=ic('grid',22);$('#b-type').innerHTML=ic('kbd',22);$('#orb').querySelector('.mic').innerHTML=ic('mic',30);
   track(document,'keydown',e=>{
