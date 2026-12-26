@@ -1079,3 +1079,12 @@
 #ss-root div.pf-av{position:relative;width:94px;height:94px;border-radius:50%;background:linear-gradient(135deg,#ff3d8b,#ffb13d);padding:4px}
 #ss-root .pf-team span{display:block;flex:none;text-align:center;font-size:12px;color:var(--ink-2)}
 #ss-root .pf h2.h2{margin:18px 14px 0}
+
+/* phone: the hint sits on its own row, right of the language button, so it can never cover the bell */
+@media(max-width:640px){
+  #ss-root #t-lang{width:72px;height:40px;justify-content:center}
+  #ss-root #island,#ss-root #island:hover{top:calc(58px + env(safe-area-inset-top,0px));left:calc(max(16px,env(safe-area-inset-left,0px)) + 80px);right:max(16px,env(safe-area-inset-right,0px));transform:none;min-width:0;max-width:none}
+  #ss-root #island[data-state=idle]:not([data-mode=note]){height:40px;border-radius:20px}
+  /* a message or listening uses the full width of that row */
+  #ss-root #island[data-state=listening],#ss-root #island[data-mode=note]{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));min-width:0;max-width:none}
+}

@@ -13,7 +13,6 @@ export function action(t) {
   if (has(t, /\b(what can (i|you) (say|do)|help|voice commands?|apa (yang )?((aku|saya) )?(boleh|leh) (\w+ )?(cakap|sebut|buat)|bantuan)\b/)) return { a: 'help' };
   if (has(t, /^(close|tutup|dismiss|go back)( (this|it|ni|panel))?$/)) return { a: 'close' };
   if (has(t, /\b(notifications?|notifikasi|notis)\b/)) return { a: 'notes' };
-  if (has(t, /\b(command (history|trail)|jejak( arahan)?)\b/)) return { a: 'trail' };
   if (has(t, /\b(csv)\b/)) return { a: 'csv' };
   if (has(t, /\b(calendar|kalendar)\b/)) return { a: 'calendar' };
 

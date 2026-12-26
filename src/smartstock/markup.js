@@ -7,7 +7,6 @@ export default `<div id="app">
     <div class="rhs"><button class="tbtn bell" id="t-bell"></button><button class="avatar" id="t-user" aria-label="Account">S</button></div>
   </header>
   <div class="tools">
-    <button class="tbtn" id="t-log"></button>
     <button class="tbtn" id="t-lang"></button>
   </div>
   <main id="stage"></main>
