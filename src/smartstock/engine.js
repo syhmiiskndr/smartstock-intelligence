@@ -9,6 +9,7 @@ import { toItemUnit, receiveLine } from './stockRules.js';
 import { understand, transcribe } from './llmClient.js';
 import { startRecording, recorderSupported } from './recorder.js';
 import { buildPiles } from './stockPile.js';
+import { special } from './voiceIntent.js';
 import { wireImagePicker, imagePickerHtml } from './itemImage.js';
 import { aiConfigured, aiBase, setAiBase, testAi, validAiUrl } from './aiClient.js';
 import { smartScan, targetCheck, targetMessage, scaleWeight, shopWeights, isMixed } from './visionFlow.js';
@@ -485,9 +486,11 @@ export function mountVoiceApp(host, opts = {}) {
   }
   function hidePanel(){panelEl.classList.remove('show')}
   panelEl.addEventListener('click',e=>{
-   if(e.target.closest('[data-close]')){hidePanel();return}
+   const drop=()=>{if(S.draft&&S.draft.run)S.draft=null};
+   if(e.target.closest('[data-close]')){drop();hidePanel();return}
    const b=e.target.closest('[data-i]');if(!b)return;
    const a=acts[+b.dataset.i];if(!a)return;
+   drop();
    if(a.say)speakSim(a.say);else if(a.fn)a.fn();
   });
 
@@ -608,7 +611,7 @@ export function mountVoiceApp(host, opts = {}) {
   const norm=t=>t.toLowerCase().replace(/[.,!?'"“”]/g,' ').replace(/\s+/g,' ').trim();
   const FSYN=[['apple','epal'],['orange','oren'],['banana','pisang'],['watermelon','tembikai'],['papaya','betik'],['mango','mangga'],['grapes','anggur'],['grape','anggur'],['strawberry','strawberi'],['strawberries','strawberi'],['pineapple','nanas'],['guava','jambu']];
   const findItem=t=>{
-   for(const [w,key] of FSYN)if(new RegExp('\\b'+w+'s?\\b').test(t)){const p=P.find(x=>norm(x.name).split(' ').includes(key));if(p)return p.id}
+   for(const [w,key] of FSYN)if(new RegExp('\\b('+w+'s?|'+key+')\\b').test(t)){const p=P.find(x=>{const ws=norm(x.name+' '+(x.en||'')).split(' ');return ws.includes(key)||ws.includes(w)});if(p)return p.id}
    // any other product (a chicken or fish seller, say): match the words of its names; if two products tie, ask instead of guessing
    const words=x=>norm(x||'').split(' ').filter(w=>w.length>2);
    const scored=P.map(p=>{const ws=[...new Set([...words(p.name),...words(p.en)])];return {p,n:ws.filter(w=>new RegExp('\\b'+w+'s?\\b').test(t)).length}}).filter(x=>x.n>0).sort((a,b)=>b.n-a.n);
@@ -629,7 +632,7 @@ export function mountVoiceApp(host, opts = {}) {
   }
   const V={usage:/\b(guna|digunakan|used|use|potong|keluarkan|pakai|dipakai)\b/,receive:/\b(terima|receive|received|receiving|masuk|tambah|restock|arrived|delivered|delivery|sampai)\b/,order:/\b(order|tempah|pesan|beli|purchase)\b/,waste:/\b(buang|membuang|dibuang|buangkan|campak|waste|wasted|rosak|basi|spoiled|threw|throw|thrown|dumped)\b/};
   const YES=/\b(ya|yes|betul|ok|okay|confirm|setuju|boleh|sahkan|correct)\b/, NO=/\b(tak|tidak|no|batal|cancel|salah|ulang)\b/;
-  const NAVR=[['analytics',/\b(analytics|analitik|analisis|analysis|trend|graf|chart|ramalan|forecast)\b/],['home',/\b(utama|home|dashboard|balik|mula)\b/],['stock',/\b(stok|stock|produk|product|inventori|inventory|barang)\b/],['cost',/\b(kos|cost|kewangan|belanja)\b/],
+  const NAVR=[['analytics',/\b(analytics|analitik|analisis|analysis|trend|graf|chart|ramalan|forecast)\b/],['home',/\b(utama|home|dashboard|balik)\b/],['stock',/\b(stok|stock|produk|product|inventori|inventory|barang)\b/],['cost',/\b(kos|cost|kewangan|belanja)\b/],
    ['fresh',/\b(segar|fresh|freshness|kesegaran|imbas|scan|sisa|waste)\b/],['ops',/\b(lulus|kelulusan|approve|approval|approvals|tindakan|operasi|operations)\b/],['rules',/\b(rules|automation|settings|tetapan|automasi|peraturan)\b/],['people',/\b(pasukan|team|staf|staff|pembekal|supplier|suppliers|orang|people)\b/],
    ['watch',/\b(live|watch|kamera|camera|cctv|pantau|pantauan|tonton)\b/],['audit',/\b(activity|aktiviti|audit|log|sejarah|history)\b/]];
   const navName=id=>{const n=NAVALL.find(x=>x[0]===id);return n?L(n[1],n[2]).toLowerCase():id};
@@ -645,12 +648,80 @@ export function mountVoiceApp(host, opts = {}) {
      chips:low&&isMgr()?[{label:L('Order ','Order ')+suggest(p)+' '+U(p.unit),say:orderSay(p)}]:[{label:L('Open details','Buka butiran'),fn:()=>{S.filter='all';go('stock');setTimeout(()=>openDetail(item),500)}}],ttl:12000});
   }
 
+  /* a question with Cancel / Yes, answerable by tap or by saying betul / batal */
+  function ask(o,run){
+   const go=()=>{S.draft=null;hidePanel();run()};
+   panel({...o,persist:true,actions:[{label:o.no||L('Cancel','Batal'),fn:()=>{S.draft=null;hidePanel()}},{label:o.yes,kind:'ok',fn:go}],
+    html:(o.html||'')+`<span class="say" style="margin-top:12px">${L('or say','atau sebut')} <q>${L('confirm','betul')}</q></span>`});
+   S.draft={run:go,el:$('#panel').firstElementChild};
+  }
+  /* what voiceIntent.js recognised; false = not ours, let the normal rules read it */
+  function doSpecial(c,item,text){
+   const k=c.k,p=item&&prod(item),ans=o=>(panel({state:L('Answer','Jawapan'),said:text,ttl:12000,...o}),true);
+   const no=msg=>ans({state:L('No access','Tiada akses'),tone:'bad',title:msg,ttl:5000});
+   if(k==='itemPrice'){if(!p)return false;log(text,L('Price question','Soalan harga'),L('Answered','Dijawab'));
+    return ans(p.price?{title:L(`${pn(p)}: ${rm(p.price)} per ${U(p.unit)}`,`${pn(p)}: ${rm(p.price)} se${p.unit==='kg'?'kilo':U(p.unit)}`),big:rm(p.price)}
+     :{tone:'warn',title:L(`${pn(p)} has no selling price yet.`,`${pn(p)} belum ada harga jual.`)})}
+   if(k==='itemCost'){if(!p)return false;log(text,L('Cost question','Soalan kos'),L('Answered','Dijawab'));
+    if(!canFin()){deny();return true}
+    return ans({title:L(`${pn(p)} costs ${rm(p.cost)} per ${U(p.unit)}`,`Kos ${pn(p).toLowerCase()} ${rm(p.cost)} setiap ${U(p.unit)}`),big:rm(p.cost),facts:p.price?[[L('selling price','harga jual'),rm(p.price)]]:[]})}
+   if(k==='itemExpiry'){if(!p)return false;log(text,L('Expiry question','Soalan luput'),L('Answered','Dijawab'));
+    const b=(p.batches||[]).find(x=>x.exp),n=pn(p);
+    if(!(p.qty>0)||p.exp>=999)return ans({title:p.qty>0?L(`${n} has no expiry date recorded.`,`${n} tiada tarikh luput direkod.`):L(`No ${n.toLowerCase()} in stock.`,`Tiada stok ${n.toLowerCase()}.`)});
+    return ans({tone:p.exp<=(S.rules.expDays||3)?'warn':'',title:p.exp<=0?L(`${n} expires today`,`${n} luput hari ini`):L(`${n} expires in ${p.exp} day${p.exp===1?'':'s'}`,`${n} luput dalam ${p.exp} hari`),
+     facts:b?[[L('date','tarikh'),dayStr(b.exp)],[L('in that batch','dalam kelompok itu'),`${fq(b.qty)} ${U(p.unit)}`]]:[]})}
+   if(k==='orderStatus'){log(text,L('Order status','Status order'),L('Answered','Dijawab'));
+    const open=S.orders.filter(o=>!o.done&&(!item||o.item===item)),wait=pending().filter(r=>r.kind==='order'&&(!item||r.item===item));
+    const name=o=>{const x=prod(o.item||o);return x?`${pn(x)}`:''};
+    if(!open.length&&!wait.length)return ans({title:p?L(`No open order for ${pn(p).toLowerCase()}.`,`Tiada order terbuka untuk ${pn(p).toLowerCase()}.`):L('No open orders.','Tiada order terbuka.')});
+    return ans({title:open.length?L(`${open.length} order${open.length>1?'s':''} on the way`,`${open.length} order dalam perjalanan`):L('Waiting for approval, not sent yet.','Menunggu kelulusan, belum dihantar.'),
+     facts:[...open.slice(0,4).map(o=>[`PO #${o.no}`,`${fq(o.qty)} ${U(prod(o.item).unit)} ${name(o)} · ${o.sup}${o.due?' · '+dayStr(o.due):''}`]),...wait.slice(0,2).map(r=>[L('waiting','menunggu'),`${fq(r.qty)} ${U(prod(r.item).unit)} ${name(r.item)}`])],persist:true})}
+   if(k==='receivePO'||k==='cancelPO'){
+    if(!isMgr())return no(L('Only admins can receive or cancel an order.','Hanya admin boleh terima atau batalkan order.'));
+    const list=S.orders.filter(o=>!o.done&&(c.no?o.no===c.no:!item||o.item===item)),rc=k==='receivePO';
+    log(text,rc?L('Receive order','Terima order'):L('Cancel order','Batal order'),list.length===1?L('Awaiting confirmation','Menunggu pengesahan'):L('Answered','Dijawab'));
+    if(!list.length)return ans({tone:'warn',title:c.no?L(`No open order #${c.no}.`,`Tiada order #${c.no} yang terbuka.`):L('No open orders.','Tiada order terbuka.')});
+    if(list.length>1)return ans({title:L('Which order?','Order yang mana?'),chips:list.slice(0,4).map(o=>({label:`PO #${o.no} ${pn(prod(o.item))}`,say:`${rc?L('receive','terima'):L('cancel','batalkan')} order ${o.no}`})),persist:true});
+    const o=list[0],what=`${fq(o.qty)} ${U(prod(o.item).unit)} ${pn(prod(o.item))}`;
+    if(!S.live)return ans({title:L('Orders can only be changed on a signed-in account.','Order hanya boleh diubah pada akaun yang log masuk.')});
+    if(rc){receiveSheet(o);S.draft={run:()=>ppDone(DB.receivePO(o.poId),L('Order received. Stock updated.','Order diterima. Stok dikemas kini.')),el:$('#panel').firstElementChild};return true}
+    ask({state:`PO #${o.no}`,tone:'warn',said:text,title:L(`Cancel the order for ${what}?`,`Batalkan order ${what}?`),yes:L('Cancel order','Batal order'),no:L('Keep order','Kekalkan')},()=>ppDone(DB.cancelPO(o.poId),L('Order cancelled','Order dibatalkan')));return true}
+   if(k==='activity'){log(text,L('Open ','Buka ')+navName('audit'),allowed('audit')?L('Navigated','Navigasi'):L('Not allowed','Tidak dibenarkan'));
+    if(!allowed('audit')){deny();return true}
+    hidePanel();go('audit');if(S.auditV){S.auditV.filter=c.filter;refresh()}return true}
+   if(k==='autonomy'||k==='rule'||k==='expDays'){
+    if(!isOwner())return no(L('Only the owner can change the rules.','Hanya pemilik boleh tukar tetapan.'));
+    log(text,L('Change rule','Tukar tetapan'),L('Awaiting confirmation','Menunggu pengesahan'));
+    const days=[1,2,3,5,7,10,14];
+    if(k==='expDays'&&!days.includes(c.days))return ans({tone:'warn',title:L(`Choose ${days.join(', ')} days.`,`Pilih ${days.join(', ')} hari.`)});
+    if(k==='autonomy'&&c.level==='auto'){
+     if(S.rules.autonomy==='auto')return ans({title:L('Auto-order is already on.','Auto-order sudah dihidupkan.')});
+     pickAutonomy('auto');S.draft={run:()=>{hidePanel();setRule({autonomy:'auto'})},el:$('#panel').firstElementChild};return true}
+    const patch=k==='autonomy'?{autonomy:c.level}:k==='expDays'?{expDays:c.days}:{[c.rule]:c.on};
+    const NAMES={lowAlert:L('low-stock alerts','amaran stok rendah'),expAlert:L('expiry alerts','amaran luput'),adminFinance:L('admins seeing costs','admin nampak kos')};
+    const what=k==='autonomy'?(c.level==='draft'?L('Set reordering to draft orders','Tukar kepada draf order'):L('Set reordering to suggest only','Tukar kepada cadang sahaja'))
+     :k==='expDays'?L(`Warn ${c.days} days before expiry`,`Amaran ${c.days} hari sebelum luput`):(c.on?L('Turn on ','Hidupkan '):L('Turn off ','Matikan '))+NAMES[c.rule];
+    ask({state:L('Rules','Tetapan'),tone:'warn',said:text,title:what+'?',yes:L('Confirm','Betul')},()=>{setRule(patch);notify('ok',L('Rule saved','Tetapan disimpan'),'')});return true}
+   if(k==='logout'){ask({state:L('Log out','Log keluar'),said:text,title:L('Log out now?','Log keluar sekarang?'),yes:L('Log out','Log keluar')},()=>$('#t-user').click());return true}
+   if(k==='startCamera'){
+    if(S.scene==='fresh'){log(text,L('Start camera','Mula kamera'),L('Done','Dilaksana'));startCam();return true}
+    log(text,L('Start camera','Mula kamera'),allowed('watch')?L('Done','Dilaksana'):L('Not allowed','Tidak dibenarkan'));
+    if(!allowed('watch')){deny();return true}
+    hidePanel();go('watch');S.watch.role==='view'?viewWatch():startWatch(S.watch.id);return true}
+   return false;
+  }
+
   function run(raw,src){
    const text=raw.trim();if(!text)return;const t=norm(text);
    S.speakNext=src==='voice';
    const d=S.draft;
    if(d){
-    if(d.awaiting==='confirm'){if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return commit()}if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}}
+    if(d.run){S.draft=null;
+     if(d.el.isConnected){ // the command box hides the panel, so check it was not replaced; tapping any panel button or × drops it
+      if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}
+      if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return d.run()}
+     }}
+    else if(d.awaiting==='confirm'){if(YES.test(t)){log(text,L('Confirm','Sahkan'),L('Done','Dilaksana'));return commit()}if(NO.test(t)){log(text,L('Cancel','Batal'),L('Cancelled','Dibatalkan'));return cancelDraft()}}
     else if(d.awaiting==='item'){const it=findItem(t);if(it){d.item=it;log(text,L('Pick item','Pilih item'),L('Accepted','Diterima'));return advance()}}
     else if(d.awaiting==='qty'){const q=findQty(t);if(q){d.qty=q.n;d.u=q.u;log(text,L('Pick quantity','Pilih kuantiti'),L('Accepted','Diterima'));return advance()}}
     S.draft=null;
@@ -667,6 +738,8 @@ export function mountVoiceApp(host, opts = {}) {
     log(text,L('Spoken replies','Jawapan bersuara'),L('Done','Dilaksana'));S.speakNext=on;
     return panel({state:L('Voice','Suara'),tone:'ok',title:on?L('Spoken replies are on.','Jawapan bersuara dihidupkan.'):L('Spoken replies are off.','Jawapan bersuara dimatikan.'),ttl:3000});
    }
+   const sp=special(t);
+   if(sp&&doSpecial(sp,item,text))return;
    // question: what should we order
    if(!item&&!q&&/\b(perlu|patut|kena|should|need|what to|apa nak)\b/.test(t)&&/\b(beli|dibeli|membeli|order|diorder|tempah|ditempah|buy|purchase|reorder)\b/.test(t)){
     const low=P.filter(p=>p.qty<=p.reorder).sort((a,b)=>runDays(a)-runDays(b));
@@ -708,7 +781,8 @@ export function mountVoiceApp(host, opts = {}) {
     log(text,L('Cost question','Soalan kos'),L('Answered','Dijawab'));if(!canFin())return deny();
     const dr=P.map(p=>({p,x:((S.use[p.id]||0)-p.avg)*p.cost})).sort((a,b)=>b.x-a.x)[0], pct=costAvg()>0?Math.round((costToday()/costAvg()-1)*100):0;
     if(!dr)return panel({state:L('Answer','Jawapan'),said:text,title:L('No items yet','Tiada item lagi')});
-    return panel({state:L('Answer','Jawapan'),said:text,title:L(`${pn(dr.p)} pushes cost up the most`,`${pn(dr.p)} paling menaikkan kos`),big:'+'+rm0(dr.x),facts:[[L('used today','guna hari ini'),`${fq(S.use[dr.p.id])} ${U(dr.p.unit)}`],[L('usual','biasa'),`${dr.p.avg} ${U(dr.p.unit)}`],[L('total cost','jumlah kos'),`${pct>=0?'+':''}${pct}%`]],chips:[{label:L('Open cost','Buka kos'),say:L('Open cost','Buka kos')}],ttl:14000});
+    if(dr.x<=0)return panel({state:L('Answer','Jawapan'),said:text,title:L('No item is above its usual use today.','Tiada item diguna lebih daripada biasa hari ini.'),chips:[{label:L('Open cost','Buka kos'),say:L('Open cost','Buka kos')}],ttl:9000});
+    return panel({state:L('Answer','Jawapan'),said:text,title:L(`${pn(dr.p)} pushes cost up the most`,`${pn(dr.p)} paling menaikkan kos`),big:'+'+rm0(dr.x),facts:[[L('used today','guna hari ini'),`${fq(S.use[dr.p.id]||0)} ${U(dr.p.unit)}`],[L('usual','biasa'),`${dr.p.avg} ${U(dr.p.unit)}`],[L('total cost','jumlah kos'),`${pct>=0?'+':''}${pct}%`]],chips:[{label:L('Open cost','Buka kos'),say:L('Open cost','Buka kos')}],ttl:14000});
    }
    if(item&&!V.usage.test(t)&&/\b(bila|when|habis|run out|runs out|lama|how long)\b/.test(t)){
     const p=prod(item);log(text,L('Stock forecast','Ramalan stok'),L('Answered','Dijawab'));
