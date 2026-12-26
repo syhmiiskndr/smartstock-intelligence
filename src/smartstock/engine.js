@@ -21,7 +21,7 @@ const sceneModules = import.meta.glob('./scenes/*.js', { eager: true });
 import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
-import { dayKey, fromKey, loadFrom } from './auditRange';
+import { dayKey, fromKey, loadFrom, range } from './auditRange';
 import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, SHELF } from './shelf';
 import { createJudge } from './watchFresh.js';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
@@ -465,7 +465,7 @@ export function mountVoiceApp(host, opts = {}) {
   /* activity log: manager-only feed from the database, loaded 60 at a time */
   function loadAudit(reset){
    const A=S.auditV||(S.auditV={rows:[],more:true,loading:false,filter:'all',err:''});
-   if(reset){A.rows=[];A.more=true;A.err='';A.period='day';A.date=dayKey(new Date());A.limit=30}
+   if(reset){A.rows=[];A.more=true;A.err='';A.period='day';A.date=dayKey(new Date());A.limit=30;A.cal=false}
    const from=loadFrom(fromKey(A.date||dayKey(new Date())));
    const covered=()=>A.rows.length&&new Date(A.rows[A.rows.length-1].at)<from;
    if(A.loading||!A.more||covered())return;
@@ -868,6 +868,8 @@ export function mountVoiceApp(host, opts = {}) {
    if(a==='day'){const d=new Date();d.setDate(d.getDate()-c.back);const k=dayKey(d);
     if(!allowed('audit')){deny();return true}
     logIt('Activity','Aktiviti');hidePanel();if(S.scene!=='audit')go('audit');const A=S.auditV;if(A){A.period='day';A.date=k;A.limit=30;loadAudit(false);refresh()}return true}
+   if(a==='calendar'&&S.scene==='audit'&&S.auditV&&S.auditV.cal&&!/\b(close|hide|tutup|sorok)\b/.test(t))return true; // already open
+   if(a==='calendar')return press('audit','#stage [data-acal]');
    if(a==='period')return press('audit',`#stage [data-aperiod="${c.period}"]`);
    if(a==='range'){
     if(/\b(cost|kos)\b/.test(t)||S.scene==='cost')return press('cost',`#stage [data-range="${c.n}"]`,L('Cost shows 7 or 30 days.','Kos papar 7 atau 30 hari.'));
@@ -1341,17 +1343,30 @@ export function mountVoiceApp(host, opts = {}) {
    if(S.lang===l)return;S.lang=l;S.draft=null;try{rec&&rec.abort()}catch(e){}if(rc){rc.cancel();rc=null}
    applyStatic();hidePanel();closeCmd();render(false);startHints();
   }
+  /* slide the Activity week strip to change week, or the calendar to change month */
+  let slide=null;
+  track(document,'pointerdown',e=>{const el=e.target.closest('#stage .au-strip,#stage .au-cal');slide=el&&{x:e.clientX,y:e.clientY,week:el.classList.contains('au-strip')}});
+  track(document,'pointerup',e=>{const g=slide,A=S.auditV;slide=null;if(!g||!A)return;const dx=e.clientX-g.x;
+   if(Math.abs(dx)<50||Math.abs(dx)<Math.abs(e.clientY-g.y))return;
+   const dir=dx<0?1:-1;
+   if(g.week){const today=new Date(),d=fromKey(A.date);
+    if(dir>0&&range('week',d)[1]>today)return; // nothing after this week
+    d.setDate(d.getDate()+7*dir);A.date=dayKey(d>today?today:d);A.limit=30;loadAudit(false);refresh()}
+   else{const b=$(`#stage [data-amonth="${dir}"]`);if(!b||b.disabled)return;b.click()}
+   const el=$(g.week?'#stage .au-strip':'#stage .au-cal');
+   if(el&&el.animate&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate([{transform:`translateX(${dir*48}px)`,opacity:.2},{transform:'none',opacity:1}],{duration:200,easing:'ease-out'})});
   track(document,'click',e=>{
    const t=e.target;let b;
    if(b=t.closest('#stage [data-say]'))return speakSim(b.dataset.say);
    if(b=t.closest('#stage [data-go]'))return go(b.dataset.go);
    if(b=t.closest('#stage [data-filter]')){S.filter=b.dataset.filter;return refresh()}
+   if(t.closest('#stage [data-acal]')){const A=S.auditV;if(A)A.cal=!A.cal;return refresh()}
    if(b=t.closest('#stage [data-afilter]')){if(S.auditV)S.auditV.filter=b.dataset.afilter;return refresh()}
    if(b=t.closest('#stage [data-aperiod],#stage [data-adate],#stage [data-amonth],#stage [data-alimit]')){const A=S.auditV;if(!A)return;
     if(b.dataset.alimit)A.limit=(A.limit||30)+30;
     else{A.limit=30;
      if(b.dataset.aperiod)A.period=b.dataset.aperiod;
-     else if(b.dataset.adate)A.date=b.dataset.adate;
+     else if(b.dataset.adate){A.date=b.dataset.adate;A.cal=false}
      else{const d=fromKey(A.date),n=new Date(d.getFullYear(),d.getMonth()+Number(b.dataset.amonth)+1,0),now=new Date();A.date=dayKey(n>now?now:n)}
      loadAudit(false)}
     return refresh()}

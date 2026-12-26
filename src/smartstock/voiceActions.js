@@ -15,6 +15,7 @@ export function action(t) {
   if (has(t, /\b(notifications?|notifikasi|notis)\b/)) return { a: 'notes' };
   if (has(t, /\b(command (history|trail)|jejak( arahan)?)\b/)) return { a: 'trail' };
   if (has(t, /\b(csv)\b/)) return { a: 'csv' };
+  if (has(t, /\b(calendar|kalendar)\b/)) return { a: 'calendar' };
 
   /* own profile */
   if (has(t, /\b(change|upload|edit|tukar|ubah|muat naik)\b/)) {

@@ -90,7 +90,7 @@ export default function auditScene(api) {
       return { k, n, h: n ? Math.round(20 + 70 * n / max) : 0, attrs: `data-adate="${k}" ${k > today ? 'disabled' : ''} aria-pressed="${on}" aria-label="${esc(d.toLocaleDateString(loc(), { day: 'numeric', month: 'long' }))}, ${n}"` };
     };
     const wd = [...Array(7)].map((_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(loc(), { weekday: 'narrow' }));
-    const cal = `<div class="au-cal">${wd.map((w) => `<b>${w}</b>`).join('')}${'<i></i>'.repeat((new Date(y, m, 1).getDay() + 6) % 7)}${[...Array(days)].map((_, i) => { const c = cell(new Date(y, m, i + 1)); return `<button style="--h:${c.h}%" ${c.attrs}>${i + 1}</button>`; }).join('')}</div>`;
+    const cal = `<div class="au-cal">${wd.map((w) => `<b>${w}</b>`).join('')}${'<i></i>'.repeat((new Date(y, m, 1).getDay() + 6) % 7)}${[...Array(days)].map((_, i) => { const c = cell(new Date(y, m, i + 1)); return `<button class="${c.n ? 'has' : ''}" style="--h:${c.h}%" ${c.attrs}>${i + 1}</button>`; }).join('')}</div>`;
     const [w0] = range('week', sel);
     const strip = `<div class="au-strip">${[...Array(7)].map((_, i) => { const d = new Date(w0.getFullYear(), w0.getMonth(), w0.getDate() + i), c = cell(d); return `<button ${c.attrs}><span>${d.toLocaleDateString(loc(), { weekday: 'short' })}</span><i><em style="--v:${c.n ? Math.max(15, Math.round(100 * c.n / max)) : 0}%"></em></i><b>${d.getDate()}</b></button>`; }).join('')}</div>`;
 
@@ -117,7 +117,8 @@ export default function auditScene(api) {
     <div class="au-bar"><div class="seg" role="group" aria-label="${L('Period', 'Tempoh')}">${periods.map(([k, t]) => `<button data-aperiod="${k}" aria-pressed="${period === k}">${t}</button>`).join('')}</div>
      ${rows.length ? `<a class="btn" download="smartstock-activity.csv" href="data:text/csv;charset=utf-8,${encodeURIComponent(csv)}" aria-label="${L('Download CSV', 'Muat turun CSV')}">⤓ CSV</a>` : ''}</div>
     ${A.err ? `<p class="lg-err" role="alert">${esc(A.err)}</p>` : ''}
-    <div class="au-wrap"><div class="au-side">
+    <button class="au-pick" data-acal="1" aria-expanded="${!!A.cal}">${sel.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}<i aria-hidden="true">${A.cal ? '⌃' : '⌄'}</i></button>
+    <div class="au-wrap${A.cal ? ' cal-open' : ''}"><div class="au-side">
       <div class="au-month"><button data-amonth="-1" aria-label="${L('Previous month', 'Bulan sebelum')}">‹</button><b>${sel.toLocaleDateString(loc(), { month: 'long', year: 'numeric' })}</b><button data-amonth="1" aria-label="${L('Next month', 'Bulan depan')}" ${dayKey(new Date(y, m + 1, 1)) > today ? 'disabled' : ''}>›</button></div>${cal}</div>
      <div>${strip}
       <div class="au-chips" role="group" aria-label="${L('Filter', 'Tapis')}">${GROUPS().map(([k, t]) => `<button class="chip" data-afilter="${k}" aria-pressed="${A.filter === k}">${t}</button>`).join('')}</div>

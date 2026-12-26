@@ -973,7 +973,7 @@
 #ss-root .au-cal button{aspect-ratio:1;padding:0;border:0;border-radius:12px;font:600 13px var(--font);color:var(--ink);background:color-mix(in srgb,var(--accent) var(--h),var(--surface-2));cursor:pointer}
 #ss-root .au-cal button[aria-pressed=true]{outline:2px solid var(--ink);outline-offset:1px}
 #ss-root .au-wrap button:disabled{opacity:.35;cursor:default}
-#ss-root .au-strip{display:none}
+#ss-root .au-strip,#ss-root .au-pick{display:none}
 #ss-root .au-chips{display:flex;gap:6px;flex-wrap:wrap}
 #ss-root .au-chips .chip[aria-pressed=true]{background:var(--accent);color:#fff}
 #ss-root .au-day{margin:14px 2px 8px;font:600 14px var(--font);color:var(--ink-2)}
@@ -997,7 +997,14 @@
   #ss-root .sk-grid.need .sk{flex:0 0 164px;scroll-snap-align:start}
   #ss-root .sk-ring{width:112px;height:112px}#ss-root .sk-ring>span{width:98px;height:98px}#ss-root .sk-ring img{width:76px;height:76px}
   #ss-root .sk:hover{transform:none;box-shadow:none}
-  #ss-root .au-wrap{display:block}#ss-root .au-side{display:none}
+  #ss-root .au-wrap{display:block}#ss-root .au-side{display:none;margin-bottom:12px;padding:12px;border-radius:22px}
+  #ss-root .au-wrap.cal-open .au-side{display:block}#ss-root .au-wrap.cal-open .au-strip{display:none}
+  #ss-root .au-pick{display:flex;align-items:center;gap:8px;min-height:44px;margin-top:8px;padding:0 4px;border:0;background:none;color:var(--ink);font:700 16px var(--font);cursor:pointer}
+  #ss-root .au-pick i{font-style:normal;color:var(--accent)}
+  #ss-root .au-strip,#ss-root .au-cal{touch-action:pan-y}
+  #ss-root .au-cal{gap:4px}#ss-root .au-cal button{position:relative;aspect-ratio:auto;height:40px;font-size:14px;background:var(--surface-2)}
+  #ss-root .au-cal button.has::after{content:"";position:absolute;left:calc(50% - 3px);bottom:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+  #ss-root .au-month button{width:44px;height:44px}
   #ss-root .au-item dl{grid-template-columns:1fr 1fr;padding-left:14px}
   #ss-root .au-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:5px;margin-bottom:12px}
   #ss-root .au-strip button{display:flex;flex-direction:column;align-items:center;gap:4px;padding:8px 0;border:2px solid transparent;border-radius:14px;background:var(--surface);color:var(--ink-2);font:600 11px var(--font)}
