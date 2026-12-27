@@ -30,6 +30,11 @@ export default function rulesScene(api) {
       `<select id="expdays" class="fm-s" aria-label="${L('Days', 'Hari')}">${[1, 2, 3, 5, 7, 10, 14].map((d) => `<option value="${d}" ${R.expDays === d ? 'selected' : ''}>${d} ${L('days', 'hari')}</option>`).join('')}</select>`)}
     ${rule(L('Flag unusual usage', 'Tanda penggunaan luar biasa'), L('Warn when an item is used far above its normal rate.', 'Beri amaran bila penggunaan jauh melebihi kadar biasa.'), sw('anomaly', R.anomaly))}</div>
 
+   ${R.pushTaken === undefined ? '' : `<div class="lvl"><div class="lvl-h"><span class="pill ok">${L('Phones', 'Telefon')}</span><h3>${L('Notifications sent to phones', 'Notifikasi dihantar ke telefon')}</h3></div>
+    ${rule(L('Fruit taken', 'Buah diambil'), L('When Live Watch sees fruit leave. Owner and admins.', 'Bila Live Watch nampak buah diambil. Pemilik dan admin.'), sw('pushTaken', R.pushTaken))}
+    ${rule(L('Low or out of stock', 'Stok rendah atau habis'), L('Everyone in the company.', 'Semua orang dalam syarikat.'), sw('pushLow', R.pushLow))}
+    ${rule(L('Approval waiting', 'Menunggu kelulusan'), L('Owner and admins.', 'Pemilik dan admin.'), sw('pushApproval', R.pushApproval))}</div>`}
+
    <div class="lvl"><div class="lvl-h"><span class="pill bad">${L('Approvals', 'Kelulusan')}</span><h3>${L('What needs your approval', 'Apa yang perlu kelulusan anda')}</h3></div>
     ${rule(L('Write-off limit', 'Had tulis-off'), L('Waste above this amount waits for approval.', 'Sisa melebihi jumlah ini menunggu kelulusan.'), slider('limit', 0, 100, 5, R.limit, L('Write-off limit', 'Had tulis-off')))}
     ${rule(L('Confirm before recording', 'Sahkan sebelum rekod'), L('Ask "Confirm?" after a voice command to use or receive stock. Turn off for hands-free speed.', 'Tanya "Betul?" selepas arahan suara guna atau terima stok. Matikan untuk lebih pantas.'), sw('confirm', R.confirm))}</div>

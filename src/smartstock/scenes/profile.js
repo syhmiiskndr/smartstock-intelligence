@@ -33,8 +33,15 @@ export default function profileScene(api) {
 
   const row = (title, sub, end = '', act = '') => `<${act ? `button data-pf="${act}"` : 'div'} class="pf-row"><span>${title}<small>${sub}</small></span>${end}</${act ? 'button' : 'div'}>`;
 
+  const PUSH = () => ({ on: [L('On', 'Hidup'), L('Turn off', 'Matikan')], off: [L('Off', 'Mati'), L('Turn on', 'Hidupkan')],
+    blocked: [L('Blocked in your phone or browser settings', 'Disekat dalam tetapan telefon atau browser'), ''],
+    unsupported: [L('On iPhone, add SmartStock to the Home Screen first', 'Di iPhone, tambah SmartStock ke Home Screen dulu'), ''] });
+
   function settings(me, email) {
+    const push = PUSH()[S.push];
     return `<div class="pf-set">
+      ${S.live && push ? row(L('Notifications on this phone', 'Notifikasi di telefon ini'), push[0], push[1] && `<b>${push[1]}</b>`, push[1] ? 'push' : '') : ''}
+      ${S.live && S.push === 'on' ? row(L('Send a test', 'Hantar ujian'), L('Arrives in a few seconds', 'Sampai dalam beberapa saat'), `<b>${L('Send', 'Hantar')}</b>`, 'pushtest') : ''}
       ${row(L('Full name', 'Nama penuh'), esc(who()), `<b>${L('Edit', 'Edit')}</b>`, 'name')}
       ${S.photos ? row('Username', S.photos.username ? '@' + esc(S.photos.username) : L('Not set', 'Belum diisi'), `<b>${L('Edit', 'Edit')}</b>`, 'name') : ''}
       ${row(L('Language', 'Bahasa'), S.lang === 'ms' ? 'Bahasa Melayu' : 'English', `<b>${S.lang === 'ms' ? 'English' : 'Melayu'}</b>`, 'lang')}

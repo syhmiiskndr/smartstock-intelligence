@@ -4,6 +4,7 @@
  *   POST /api/item-image   { name }  ->  { images: [base64 jpeg, ...] }   (owner or admin only)
  *
  *   POST /api/transcribe   { audio, lang, hint }  ->  { text }
+ *   POST /api/push         from the database, with PUSH_SECRET: sends notifications (push.js)
  *   POST /api/vision       { image (base64), media_type, expected_fruit, lang }  ->  { result }   (Claude backup)
  *
  * Only signed-in users of this Supabase project can call it (their own access token is checked with Supabase),
@@ -12,6 +13,7 @@ import { cleanRequest, buildMessages, parseReply, replyText } from './understand
 import { cleanAudioRequest, cleanTranscript } from './transcribe.js';
 import { IMAGE_MODEL, IMAGE_COUNT, cleanImageRequest, imagePrompt } from './itemImage.js';
 import { cleanVisionRequest, askClaude } from './vision.js';
+import { cleanMessages, sameSecret, sendAll } from './push.js';
 
 const DEFAULT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
 const STT_MODEL = '@cf/openai/whisper-large-v3-turbo';
@@ -43,6 +45,15 @@ async function isManager(request, env) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    if (url.pathname === '/api/push-key') return json({ key: env.VAPID_PUBLIC_KEY || null }); // public by design
+    if (url.pathname === '/api/push') { // called by the database, not by the app
+      if (request.method !== 'POST') return json({ error: 'method' }, 405);
+      if (!(await sameSecret(request.headers.get('x-push-secret'), env.PUSH_SECRET))) return json({ error: 'auth' }, 401);
+      if (!env.VAPID_PUBLIC_KEY || !env.VAPID_PRIVATE_KEY) return json({ error: 'push_not_configured' }, 503);
+      let data;
+      try { data = await request.json(); } catch { return json({ error: 'bad_json' }, 400); }
+      return json({ sent: await sendAll(cleanMessages(data), env) });
+    }
     if (!['/api/understand', '/api/transcribe', '/api/item-image', '/api/vision'].includes(url.pathname)) return env.ASSETS ? env.ASSETS.fetch(request) : new Response('Not found', { status: 404 });
     if (request.method !== 'POST') return json({ error: 'method' }, 405);
     if (!(await signedIn(request, env))) return json({ error: 'auth' }, 401);

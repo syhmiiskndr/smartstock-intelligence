@@ -31,3 +31,10 @@ for (const list of Object.values(HELP)) for (const row of list) for (const s of 
   assert.ok(special(t) || action(t) || older.test(t), s);
 }
 console.log('voiceActions ok');
+
+/* phone notifications: this phone, or the owner's company switches */
+import assert2 from 'node:assert';
+assert2.deepEqual(action('turn on notifications'), { a: 'push', on: true });
+assert2.deepEqual(action('matikan notifikasi'), { a: 'push', on: false });
+assert2.deepEqual(action('turn off notifications for low stock'), { a: 'pushRule', key: 'pushLow', on: false });
+assert2.deepEqual(action('show notifications'), { a: 'notes' });

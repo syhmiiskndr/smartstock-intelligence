@@ -12,7 +12,15 @@ export function action(t) {
   let m;
   if (has(t, /\b(what can (i|you) (say|do)|help|voice commands?|apa (yang )?((aku|saya) )?(boleh|leh) (\w+ )?(cakap|sebut|buat)|bantuan)\b/)) return { a: 'help' };
   if (has(t, /^(close|tutup|dismiss|go back)( (this|it|ni|panel))?$/)) return { a: 'close' };
-  if (has(t, /\b(notifications?|notifikasi|notis)\b/)) return { a: 'notes' };
+  if (has(t, /\b(notifications?|notifikasi|notis)\b/)) {
+    const want = has(t, OFF) ? false : has(t, /\b(turn on|enable|hidupkan|on kan)\b/) ? true : null;
+    if (want !== null) {
+      /* "…for fruit taken / low stock / approvals" is the owner's company switch; without it, this phone */
+      const key = has(t, /\b(fruit|taken|buah|diambil)\b/) ? 'pushTaken' : has(t, /\b(stock|stok)\b/) ? 'pushLow' : has(t, /\b(approvals?|kelulusan|lulus)\b/) ? 'pushApproval' : null;
+      return key ? { a: 'pushRule', key, on: want } : { a: 'push', on: want };
+    }
+    return { a: 'notes' };
+  }
   if (has(t, /\b(csv)\b/)) return { a: 'csv' };
   if (has(t, /\b(calendar|kalendar)\b/)) return { a: 'calendar' };
 
