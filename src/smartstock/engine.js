@@ -80,6 +80,7 @@ export function mountVoiceApp(host, opts = {}) {
    trash:'M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3',
    trend:'M3 17l6-6 4 4 8-8M15 7h6v6',
    back:'M15 5l-7 7 7 7',
+   edit:'M11 5H5v14h14v-6M17.5 3.5a2.1 2.1 0 013 3L12 15l-4 1 1-4z',
    camera:'M4 8h3l2-3h6l2 3h3v11H4zM12 17a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'
   };
   const ic=(n,s=20)=>`<svg viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${IC[n]}"/></svg>`;
@@ -287,8 +288,8 @@ export function mountVoiceApp(host, opts = {}) {
      check:v=>!v.name?L('Enter the item name.','Masukkan nama item.'):(Number(v.shelf)<0||Number(v.stock)<0?L('Numbers cannot be negative.','Nombor tidak boleh negatif.'):''),run:v=>DB.addProduct(v)});
     wireImagePicker($('#panel .fm-img'),()=>$('#fm-name').value,L);
    }else if(k==='manage'&&mgr){
-    panel({state:L('Items','Item'),title:L('Manage items','Urus item'),body:L('Tap ✎ to edit an item or ✕ to remove it. History stays.','Tekan ✎ untuk edit atau ✕ untuk buang. Sejarah kekal.'),persist:true,
-     html:`<div class="mng">${P.map(p=>`<div><span>${esc(pn(p))}</span><span><button class="mng-x" data-pp="editprod:${p.id}" aria-label="${L('Edit','Edit')} ${esc(pn(p))}">✎</button> <button class="mng-x" data-pp="delprod:${p.id}" aria-label="${L('Remove','Buang')} ${esc(pn(p))}">✕</button></span></div>`).join('')}</div>`,
+    panel({state:L('Items','Item'),title:L('Manage items','Urus item'),body:L('Removed items keep their history.','Item yang dibuang kekal sejarahnya.'),persist:true,
+     html:`<div class="mng">${P.map(p=>`<div><span>${esc(pn(p))}</span><span><button class="mng-x" data-pp="editprod:${p.id}" aria-label="${L('Edit','Edit')} ${esc(pn(p))}">${ic('edit',15)}</button> <button class="mng-x" data-pp="delprod:${p.id}" aria-label="${L('Remove','Buang')} ${esc(pn(p))}">${ic('trash',15)}</button></span></div>`).join('')}</div>`,
      actions:[{label:L('Done','Selesai'),kind:'ok',fn:hidePanel}]});
    }else if(k==='delprod'&&mgr){
     const p=prod(arg);if(!p)return;
@@ -542,12 +543,12 @@ export function mountVoiceApp(host, opts = {}) {
   cmdEl.addEventListener('submit',async e=>{e.preventDefault();const v=$('#cmd-input').value.trim();if(!v)return;$('#cmd-input').value='';closeCmd();setOrb('processing');await sleep(350);setOrb('idle');run(v,'text')});
 
   /* voice: simulated (works everywhere) and real (Web Speech API when the page may use the mic) */
-  function speakSim(text){
+  function speakSim(text,src='tap'){ // taps run silently; only what was said aloud is answered aloud
    return new Promise(res=>{
     closeCmd();closeMenu();hidePanel(true);clearInterval(typing);setOrb('listening');
     let i=0;const step=Math.max(18,Math.min(45,1300/text.length));
     typing=setInterval(()=>{i++;setHint('“'+text.slice(0,i)+'”',true);
-     if(i>=text.length){clearInterval(typing);setOrb('processing');setTimeout(()=>{setOrb('idle');setHint('');run(text,'voice');startHints();res()},450)}},step);
+     if(i>=text.length){clearInterval(typing);setOrb('processing');setTimeout(()=>{setOrb('idle');setHint('');run(text,src);startHints();res()},450)}},step);
    });
   }
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
@@ -725,7 +726,7 @@ export function mountVoiceApp(host, opts = {}) {
   /* ---- the open panel, by voice: press a button by saying it, "confirm" / "cancel", or fill in a form ---- */
   function answerPanel(text,t){
    if(!acts.length&&!S.ok)return false;
-   const press=a=>{panelEl.classList.add('show');panelEl.hidden=false;if(a.say)speakSim(a.say);else a.fn();return true};
+   const press=a=>{panelEl.classList.add('show');panelEl.hidden=false;if(a.say)speakSim(a.say,'voice');else a.fn();return true};
    const named=acts.find(a=>norm(a.label)===t);
    if(named)return press(named);
    if(!S.ok)return false;
