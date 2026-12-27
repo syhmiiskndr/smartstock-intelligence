@@ -1822,10 +1822,13 @@ export function mountVoiceApp(host, opts = {}) {
   /* notifications on this phone (push.js) */
   function syncPush(){return Push.state().then(s=>{if(s===S.push)return;S.push=s;if(S.scene==='profile')refresh()})}
   async function setPush(want){
+    if(S.pushBusy!==undefined)return;
+    const show=()=>{if(S.scene==='profile')refresh()};
+    S.pushBusy=want;show();
     try{if(want)await Push.on(S.lang);else await Push.off();
-      note(want?L('Notifications are on.','Notifikasi dihidupkan.'):L('Notifications are off.','Notifikasi dimatikan.'),{tone:'ok'})}
-    catch(e){note(e.message==='blocked'?L('Your phone blocked notifications. Allow them in Settings.','Telefon anda sekat notifikasi. Benarkan dalam Settings.'):L('Could not turn notifications on. Try again.','Tak dapat hidupkan notifikasi. Cuba lagi.'),{tone:'warn'})}
-    await syncPush();
+      notify('ok',want?L('Notifications are on.','Notifikasi dihidupkan.'):L('Notifications are off.','Notifikasi dimatikan.'),'')}
+    catch(e){notify('warn',e.message==='blocked'?L('Your phone blocked notifications. Allow them in Settings.','Telefon anda sekat notifikasi. Benarkan dalam Settings.'):L('Could not turn notifications on. Try again.','Tak dapat hidupkan notifikasi. Cuba lagi.'),'')}
+    await syncPush();S.pushBusy=undefined;show();
   }
   const askLogout=said=>ask({state:L('Log out','Log keluar'),said,title:L('Log out now?','Log keluar sekarang?'),yes:L('Log out','Log keluar')},logout);
   track(document,'click',e=>{
@@ -1838,7 +1841,7 @@ export function mountVoiceApp(host, opts = {}) {
    else if(a.startsWith('see:'))openMember(a.slice(4));
    else if(a==='back')go('profile');
    else if(a==='logout')askLogout();
-   else if(a==='push')setPush(S.push!=='on');
+   else if(a==='push')setPush(S.push!=='on'); // ignored while one is already running
    else if(a==='pushtest')ppDone(Push.test(),L('Test sent','Ujian dihantar'));
    else if(a==='rmphoto'&&photosReady())ask({state:L('Photos','Gambar'),tone:'warn',title:L('Remove your photo and cover?','Buang gambar profil dan cover?'),yes:L('Remove','Buang')},
     ()=>ppDone(Promise.all(['avatar','cover'].filter(k=>S.photos[k+'Path']).map(k=>DB.setPhoto(k,null,S.photos[k+'Path']))),L('Photos removed','Gambar dibuang')));

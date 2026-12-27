@@ -1089,3 +1089,7 @@
   /* a message or listening uses the full width of that row */
   #ss-root #island[data-state=listening],#ss-root #island[data-mode=note]{left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px));min-width:0;max-width:none}
 }
+
+/* notification switch on the profile: the row is the button, the switch only shows the state */
+#ss-root .pf-row .sw{display:block;background:var(--line)}#ss-root .pf-row .sw[aria-checked=true]{background:#34C759}
+#ss-root .pf-row[aria-busy=true] .sw{opacity:.6}

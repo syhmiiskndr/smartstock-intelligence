@@ -33,14 +33,19 @@ export default function profileScene(api) {
 
   const row = (title, sub, end = '', act = '') => `<${act ? `button data-pf="${act}"` : 'div'} class="pf-row"><span>${title}<small>${sub}</small></span>${end}</${act ? 'button' : 'div'}>`;
 
-  const PUSH = () => ({ on: [L('On', 'Hidup'), L('Turn off', 'Matikan')], off: [L('Off', 'Mati'), L('Turn on', 'Hidupkan')],
-    blocked: [L('Blocked in your phone or browser settings', 'Disekat dalam tetapan telefon atau browser'), ''],
-    unsupported: [L('On iPhone, add SmartStock to the Home Screen first', 'Di iPhone, tambah SmartStock ke Home Screen dulu'), ''] });
+  /* the switch moves as soon as it is tapped; S.pushBusy holds the wanted value until the phone is really registered */
+  function pushRow() {
+    const busy = S.pushBusy !== undefined, on = busy ? S.pushBusy : S.push === 'on', stuck = S.push === 'blocked' || S.push === 'unsupported';
+    const title = L('Notifications on this phone', 'Notifikasi di telefon ini');
+    if (stuck) return row(title, S.push === 'blocked' ? L('Blocked in your phone or browser settings', 'Disekat dalam tetapan telefon atau browser') : L('On iPhone, add SmartStock to the Home Screen first', 'Di iPhone, tambah SmartStock ke Home Screen dulu'));
+    const sub = busy ? (on ? L('Turning on…', 'Sedang dihidupkan…') : L('Turning off…', 'Sedang dimatikan…'))
+      : on ? L('On. You will get alerts here.', 'Hidup. Amaran akan sampai di sini.') : L('Off', 'Mati');
+    return `<button class="pf-row" data-pf="push" role="switch" aria-checked="${on}" aria-busy="${busy}"><span>${title}<small aria-live="polite">${sub}</small></span><i class="sw" aria-checked="${on}"></i></button>`;
+  }
 
   function settings(me, email) {
-    const push = PUSH()[S.push];
     return `<div class="pf-set">
-      ${S.live && push ? row(L('Notifications on this phone', 'Notifikasi di telefon ini'), push[0], push[1] && `<b>${push[1]}</b>`, push[1] ? 'push' : '') : ''}
+      ${S.live && S.push ? pushRow() : ''}
       ${S.live && S.push === 'on' ? row(L('Send a test', 'Hantar ujian'), L('Arrives in a few seconds', 'Sampai dalam beberapa saat'), `<b>${L('Send', 'Hantar')}</b>`, 'pushtest') : ''}
       ${row(L('Full name', 'Nama penuh'), esc(who()), `<b>${L('Edit', 'Edit')}</b>`, 'name')}
       ${S.photos ? row('Username', S.photos.username ? '@' + esc(S.photos.username) : L('Not set', 'Belum diisi'), `<b>${L('Edit', 'Edit')}</b>`, 'name') : ''}
