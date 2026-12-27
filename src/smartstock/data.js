@@ -302,6 +302,7 @@ export async function loadAll() {
       adminFinance: !!st.admin_can_see_finance, limit: num(st.waste_approval_limit) || 50,
       autonomy: st.autonomy || 'draft', autoLimit: st.auto_order_limit == null ? 100 : num(st.auto_order_limit),
       autoCap: st.auto_order_daily_cap == null ? 500 : num(st.auto_order_daily_cap), expDays: num(st.expiring_soon_days) || 3,
+      pushTaken: st.push_taken, pushLow: st.push_low, pushApproval: st.push_approval,
       lowAlert: st.low_alert !== false, expAlert: st.expiry_alert !== false, anomaly: st.flag_anomaly !== false, confirm: st.confirm_voice !== false,
     },
     team: prof.map((p) => ({ photo: photoUrl((photoBy[p.user_id] || {}).avatar_url), cover: photoUrl((photoBy[p.user_id] || {}).cover_url), username: (photoBy[p.user_id] || {}).username || '', id: p.user_id, name: p.full_name || p.email || 'Member', role: p.role, active: p.is_active !== false, email: p.email || '' })),
