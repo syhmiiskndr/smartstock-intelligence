@@ -90,3 +90,30 @@ export const lastHtml = (rs, L) => (rs && rs.log && rs.log[0] ? row(rs.log[0], L
 
 // waiting deductions shown on the camera picture: "1 apple · 12 s", with a note when nothing can be deducted
 export const pendHtml = (items, now, L) => items.map((t) => `<span class="lw-pill lw-pend-i">${esc(t.n)} ${esc((t.n === 1 && ONE[t.name] ? L(...ONE[t.name]) : label(t.name, L)).toLowerCase())} · ${Math.max(0, Math.ceil((t.due - now) / 1000))} s${t.note ? ' · ' + esc(t.note) : ''}</span>`).join('');
+
+// Sweetness shown next to each fruit: a fixed rule from the freshness verdict, chosen by the team. Not a measurement.
+const SWEET = { apple: { fresh: 80, check: 50, spoiled: 20 }, orange: { fresh: 65, check: 40, spoiled: 15 } };
+const STATE = { fresh: ['Fresh', 'Segar'], check: ['Check', 'Semak'], spoiled: ['Spoiled', 'Rosak'] };
+export const sweetness = (name, state) => (SWEET[name] && SWEET[name][state]) || 0;
+
+// fruits = [{ name: 'apple', state: 'fresh' }], one card per fruit in the picture
+export function sweetHtml(fruits, L) {
+  const cards = fruits.filter((f) => sweetness(f.name, f.state)).map((f) => {
+    const p = sweetness(f.name, f.state), name = L(...ONE[f.name]);
+    return `<div class="lw-sw is-${f.state}"><strong>${name[0].toUpperCase()}${name.slice(1)}</strong><div class="lw-ring" style="--p:${p}" role="img" aria-label="${L('Estimated sweetness', 'Anggaran kemanisan')} ${p}%"><span><b>${p}%</b><i>${L('Sweet', 'Manis')}</i></span></div>
+      <em>${L(...STATE[f.state])}</em></div>`;
+  }).join('');
+  return cards ? `<div class="lw-side"><div class="lw-sweet">${cards}</div><p class="lw-sw-note">${L('Sweetness is estimated from freshness, not measured.', 'Kemanisan dianggar daripada kesegaran, bukan diukur.')}</p></div>` : '';
+}
+
+// one entry per fruit from the steady counts; empty until the freshness counts have settled (or if the freshness model did not load)
+export function sweetFruits(steady, rot, chk) {
+  if (!steady || !rot || !chk) return [];
+  return Object.entries(steady).flatMap(([name, total]) => {
+    const spoiled = Math.min(rot[name] || 0, total), check = Math.min(chk[name] || 0, total - spoiled);
+    return [['fresh', total - spoiled - check], ['check', check], ['spoiled', spoiled]].flatMap(([state, n]) => Array.from({ length: n }, () => ({ name, state })));
+  });
+}
+
+// phone screen: the same cards from what the camera last sent; hidden when the camera has gone quiet
+export const viewSweetHtml = (rs, L, now = Date.now()) => (rs && now - rs.got < 15000 ? sweetHtml(sweetFruits(rs.steady, rs.rot, rs.chk), L) : '');
