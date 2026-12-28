@@ -79,3 +79,12 @@ ok(eventText({type:'spoiled',name:'orange',n:1},L)==='1 orange looks spoiled','s
 ok(readFileSync('public/models/freshness_cls.onnx').equals(readFileSync('ai/service/models/freshness_cls.onnx')),'browser and server use the same freshness model');
 ok(!counts2({apple:0,orange:2},L).includes('Apples')&&!tiles2({steady:{apple:0,orange:2},log:[],now:1,got:1},L,1).includes('Apples'),'a fruit that left the shelf is not listed');
 ok(counts2({apple:0,orange:0},L).includes('No fruit')&&tiles2({steady:{apple:0,orange:0},log:[],now:1,got:1},L,1).includes('No fruit'),'empty shelf says so');
+
+// sweetness cards: a fixed rule over the steady counts
+import { sweetFruits, sweetHtml, viewSweetHtml } from '../shelf.js';
+const sf = sweetFruits({ apple: 2, orange: 1 }, { apple: 1, orange: 0 }, { apple: 0, orange: 1 });
+ok(sf.map((f) => f.name + ':' + f.state).join() === 'apple:fresh,apple:spoiled,orange:check', 'one card per fruit with its state');
+ok(sweetFruits({ apple: 1 }, null, {}).length === 0 && sweetFruits({ apple: 1 }, {}, null).length === 0, 'no cards without a settled freshness reading');
+const sh = sweetHtml(sf, L);
+ok(sh.includes('80%') && sh.includes('20%') && sh.includes('40%') && sh.includes('not measured'), 'rule values and the estimate note are shown');
+ok(sweetHtml([], L) === '' && viewSweetHtml({ steady: { apple: 1 }, rot: {}, chk: {}, got: 0 }, L, 99999) === '', 'nothing when empty or the camera went quiet');

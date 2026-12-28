@@ -1093,3 +1093,20 @@
 /* notification switch on the profile: the row is the button, the switch only shows the state */
 #ss-root .pf-row .sw{display:block;background:var(--line)}#ss-root .pf-row .sw[aria-checked=true]{background:#34C759}
 #ss-root .pf-row[aria-busy=true] .sw{opacity:.6}
+#ss-root .lw-sweet{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px;margin-top:14px}
+#ss-root .lw-viewer .lw-sweet{margin:10px 0 0}
+#ss-root .lw-sw{--c:var(--ok);--bg:var(--ok-soft);display:flex;flex-direction:column;align-items:center;gap:8px;padding:12px 6px;border-radius:20px;background:var(--surface)}
+#ss-root .lw-sw.is-check{--c:#B26A00;--bg:rgba(245,169,74,.22)}#ss-root .lw-sw.is-spoiled{--c:var(--bad);--bg:var(--bad-soft)}
+#ss-root .lw-ring{position:relative;width:92px;height:92px;border-radius:50%;background:conic-gradient(var(--c) calc(var(--p)*1%),var(--surface-2) 0)}
+#ss-root .lw-ring span{position:absolute;inset:9px;display:flex;flex-direction:column;align-items:center;justify-content:center;border-radius:50%;background:var(--surface);line-height:1.15}
+#ss-root .lw-ring b{font-size:22px;font-weight:700}#ss-root .lw-ring i{font-style:normal;font-size:14px;font-weight:600;color:var(--c)}
+#ss-root .lw-sw strong{font-size:19px;font-weight:700}
+#ss-root .lw-sw em{font-style:normal;font-size:14px;font-weight:600;padding:3px 12px;border-radius:999px;background:var(--bg);color:var(--c)}
+#ss-root .lw-sw-note{margin:8px 2px 14px;font-size:13px;color:var(--ink-2)}
+@media(min-width:1000px){#ss-root .lw-cam:has(.lw-side){max-width:none}
+  #ss-root .lw-stage:has(.lw-side){display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
+  #ss-root .lw-cam .lw-sweet{margin:0;grid-template-columns:1fr 1fr}}
+@media(max-width:560px){#ss-root .lw-sweet{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));margin-top:10px}
+  #ss-root .lw-sw{gap:5px;padding:8px 4px;border-radius:16px}#ss-root .lw-sw strong{font-size:15px}
+  #ss-root .lw-ring{width:68px;height:68px}#ss-root .lw-ring span{inset:6px}#ss-root .lw-ring b{font-size:17px}#ss-root .lw-ring i{font-size:12px}
+  #ss-root .lw-sw em{font-size:12px;padding:2px 9px}#ss-root .lw-sw-note{font-size:12px}}
