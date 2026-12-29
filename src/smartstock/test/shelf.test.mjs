@@ -100,13 +100,14 @@ ok(wg[0].g > wg[1].g && sweetHtml(wg, L).includes('≈'), 'each card takes the w
 
 // sweetness from colour
 import { colourSweet } from '../shelf.js';
-import { vivid } from '../watchFresh.js';
-ok(colourSweet('apple', 0) === 74 && colourSweet('apple', 1) === 82 && colourSweet('orange', 0.6) === 65, 'colour moves sweetness inside the fresh range');
+import { ripeness } from '../watchFresh.js';
+ok(colourSweet('apple', 0) === 74 && colourSweet('apple', 1) === 82 && colourSweet('orange', 0) === 45 && colourSweet('orange', 1) === 60, 'colour moves sweetness inside the fresh range');
 const solid = (r, g, b) => Uint8ClampedArray.from({ length: 4 * 64 * 64 }, (_, i) => [r, g, b, 255][i % 4]);
-ok(Math.abs(vivid(solid(200, 40, 40), 64) - 0.8) < 1e-9 && vivid(solid(90, 90, 90), 64) === 0, 'vivid is saturation of the centre');
+ok(ripeness(solid(230, 133, 5), 64, 'orange') > ripeness(solid(248, 182, 8), 64, 'orange'), 'darker orange reads riper than yellow-orange');
+ok(Math.abs(ripeness(solid(200, 40, 40), 64, 'apple') - 0.9) < 1e-9 && ripeness(solid(90, 90, 90), 64, 'apple') === 0, 'apple uses saturation');
 const two = [{ name: 'apple', state: 'fresh' }, { name: 'apple', state: 'fresh' }];
 const at = (x1, col) => ({ name: 'apple', state: 'fresh', x1, y1: 0, x2: x1 + 100, y2: 100, col });
-const c1 = weigh(two, [at(200, 0.8), at(0, 0.5)], {});
+const c1 = weigh(two, [at(200, 0.9), at(0, 0.3)], {});
 ok(c1[0].sweet === 76 && c1[1].sweet === 81 && sweetHtml(c1, L).includes('76%') && sweetHtml(c1, L).includes('81%'), 'two apples differ, left to right');
-const c2 = weigh(two, [at(0, 0.52), at(200, 0.6)], {}, c1);
+const c2 = weigh(two, [at(0, 0.36), at(200, 0.5)], {}, c1);
 ok(c2[0].sweet === 76 && c2[1].sweet === 78, 'small flicker is ignored, a real change is not');

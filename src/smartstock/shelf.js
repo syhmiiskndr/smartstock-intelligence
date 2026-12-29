@@ -92,7 +92,7 @@ export const lastHtml = (rs, L) => (rs && rs.log && rs.log[0] ? row(rs.log[0], L
 export const pendHtml = (items, now, L) => items.map((t) => `<span class="lw-pill lw-pend-i">${esc(t.n)} ${esc((t.n === 1 && ONE[t.name] ? L(...ONE[t.name]) : label(t.name, L)).toLowerCase())} · ${Math.max(0, Math.ceil((t.due - now) / 1000))} s${t.note ? ' · ' + esc(t.note) : ''}</span>`).join('');
 
 // Sweetness shown next to each fruit: a fixed rule from the freshness verdict, chosen by the team. Not a measurement.
-const SWEET = { apple: { fresh: 80, check: 50, spoiled: 20 }, orange: { fresh: 65, check: 40, spoiled: 15 } };
+const SWEET = { apple: { fresh: 80, check: 50, spoiled: 20 }, orange: { fresh: 52, check: 40, spoiled: 15 } };
 const STATE = { fresh: ['Fresh', 'Segar'], check: ['Check', 'Semak'], spoiled: ['Spoiled', 'Rosak'] };
 export const sweetness = (name, state) => (SWEET[name] && SWEET[name][state]) || 0;
 
@@ -130,11 +130,11 @@ export function grams(name, box, ref) {
   const g = box && ref ? avg * (area(box) / ref) ** SLOPE[name] : avg;
   return Math.round(Math.min(hi, Math.max(lo, g)) / 5) * 5;
 }
-// A fresh fruit's sweetness moves inside this range with how vivid its colour is. A rule of thumb, not a sugar reading.
-const FRESH_RANGE = { apple: [74, 82], orange: [60, 70] };
+// A fresh fruit's sweetness moves inside this range with its colour (ripeness() in watchFresh.js). A rule of thumb, not a sugar reading.
+const FRESH_RANGE = { apple: [74, 82], orange: [45, 60] };
 export function colourSweet(name, col) {
   const [lo, hi] = FRESH_RANGE[name];
-  return Math.round(lo + (hi - lo) * Math.min(1, Math.max(0, (col - 0.35) / 0.5)));
+  return Math.round(lo + (hi - lo) * col);
 }
 // gives each card the weight and sweetness of a box with the same fruit and state, left to right so two apples do not swap;
 // a change of 2 points or less against the previous card is camera noise and is ignored.
