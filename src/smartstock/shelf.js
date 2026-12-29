@@ -118,14 +118,16 @@ export function sweetFruits(steady, rot, chk) {
 // phone screen: the same cards from what the camera last sent; hidden when the camera has gone quiet
 export const viewSweetHtml = (rs, L, now = Date.now()) => (rs && now - rs.got < 15000 ? sweetHtml(rs.cards || [], L) : '');
 
-// Weight from apparent size: [lightest, average, heaviest] grams around the team's scale readings (4 apples = 550 g, one orange = 210 g).
+// Weight from apparent size. SLOPE is the regression learned on ECUSTFD's weighed fruit (top view): weight ~ area ^ SLOPE, see ai/training/weight/fit_weight.py.
+// GRAMS = [lightest, average, heaviest] around the team's scale readings (4 apples = 550 g, one orange = 210 g).
 // shortcut: the first steady reading of a fruit counts as average size (no camera calibration), so start with a medium one; add a calibration step if this must be accurate.
 const GRAMS = { apple: [120, 137.5, 160], orange: [180, 210, 240] };
+const SLOPE = { apple: 1.08, orange: 0.69 };
 const area = (b) => (b.x2 - b.x1) * (b.y2 - b.y1);
 export const midArea = (boxes) => { const a = boxes.map(area).sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
 export function grams(name, box, ref) {
   const [lo, avg, hi] = GRAMS[name];
-  const g = box && ref ? avg * (area(box) / ref) ** 1.5 : avg;
+  const g = box && ref ? avg * (area(box) / ref) ** SLOPE[name] : avg;
   return Math.round(Math.min(hi, Math.max(lo, g)) / 5) * 5;
 }
 // gives each card the weight of a box with the same fruit and state
