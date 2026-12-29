@@ -23,7 +23,7 @@ import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
 import { dayKey, fromKey, loadFrom, range } from './auditRange';
-import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, sweetHtml, sweetFruits, viewSweetHtml, weigh, midArea, SHELF } from './shelf';
+import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, sweetHtml, sweetFruits, viewSweetHtml, weigh, midArea, grams, SHELF } from './shelf';
 import { createJudge } from './watchFresh.js';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
@@ -1271,7 +1271,7 @@ export function mountVoiceApp(host, opts = {}) {
    try{D.d=D.d||await createDetector({model:D.model});
     // counting still works if the freshness model cannot load
     if(!D.judge){try{D.judge=await createJudge()}catch(e){notify('warn',L('Freshness is off','Kesegaran tidak aktif'),String(e&&e.message||e))}}
-    const det={detect:async(v,o)=>{const boxes=await D.d.detect(v,o);return D.judge?D.judge(v,boxes):boxes}};D.on=true;D.log=[];D.stop=startLoop(det,()=>({video:stage.querySelector('#lw-cam'),canvas:stage.querySelector('#lw-det')}),onDet,{conf:0.35,iou:0.5,only:SHELF})}
+    const det={detect:async(v,o)=>{let boxes=await D.d.detect(v,o);if(D.judge)boxes=await D.judge(v,boxes);return boxes.map(b=>({...b,g:grams(b.name,b,D.ref[b.name])}))}};D.on=true;D.log=[];D.stop=startLoop(det,()=>({video:stage.querySelector('#lw-cam'),canvas:stage.querySelector('#lw-det')}),onDet,{conf:0.35,iou:0.5,only:SHELF})}
    catch(e){D.err=L('Could not start detection: ','Tidak dapat mulakan pengesanan: ')+String(e&&e.message||e)}
    D.loading=false;refresh();
   }
