@@ -14,6 +14,17 @@ export function cropSquare(b, vw, vh) {
   return { x: (x1 + x2 - s) / 2, y: (y1 + y2 - s) / 2, s };
 }
 
+/** how vivid the fruit's colour is (0..1): mean saturation inside a centre circle, so the background stays out. */
+export function vivid(px, size) {
+  let sum = 0, n = 0;
+  for (let y = 0; y < size; y += 4) for (let x = 0; x < size; x += 4) {
+    if (Math.hypot(x - size / 2, y - size / 2) > size * 0.3) continue;
+    const i = 4 * (y * size + x), hi = Math.max(px[i], px[i + 1], px[i + 2]), lo = Math.min(px[i], px[i + 1], px[i + 2]);
+    sum += hi ? (hi - lo) / hi : 0; n++;
+  }
+  return n ? sum / n : 0;
+}
+
 /** spoiled only when the model clearly leans that way, so one doubtful frame does not raise an alarm. */
 export function verdict(probs, fruit) {
   const f = probs[LABELS.indexOf(`fresh_${fruit}`)] || 0, r = probs[LABELS.indexOf(`rotten_${fruit}`)] || 0;
@@ -40,6 +51,7 @@ export async function createJudge({ ortBase = ORT_BASE, url = '/models/freshness
       ctx.drawImage(video, c.x, c.y, c.s, c.s, 0, 0, SIZE, SIZE);
       const px = ctx.getImageData(0, 0, SIZE, SIZE).data, data = new Float32Array(3 * n);
       for (let i = 0; i < n; i++) { data[i] = px[4 * i] / 255; data[n + i] = px[4 * i + 1] / 255; data[2 * n + i] = px[4 * i + 2] / 255; }
+      b.col = vivid(px, SIZE);
       const out = await session.run({ images: new ort.Tensor('float32', data, [1, 3, SIZE, SIZE]) });
       b.state = verdict(out.output0.data, b.name);
     }

@@ -1242,7 +1242,7 @@ export function mountVoiceApp(host, opts = {}) {
    const rot=Object.entries(D.rot.steady||{}).filter(([n,v])=>v>(was[n]||0)).map(([name,v])=>({type:'spoiled',name,n:v}));
    D.chk.feed(countBy(t.boxes.filter(b=>b.state==='check')));
    for(const [name,n] of Object.entries(D.shelf.steady||{})){const b=t.boxes.filter(x=>x.name===name);if(!D.ref[name]&&n&&b.length===n)D.ref[name]=midArea(b)}
-   D.cards=D.judge?weigh(sweetFruits(D.shelf.steady,D.rot.steady,D.chk.steady),t.boxes,D.ref):[];
+   D.cards=D.judge?weigh(sweetFruits(D.shelf.steady,D.rot.steady,D.chk.steady),t.boxes,D.ref,D.cards):[];
    const sw=stage.querySelector('#lw-sweet');
    if(sw){const h=sweetHtml(D.cards,L);if(h!==D.swh||!sw.firstChild)sw.innerHTML=D.swh=h}
    for(const e of [...evs,...rot])D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);autoWatch(evs);
