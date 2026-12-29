@@ -86,5 +86,14 @@ const sf = sweetFruits({ apple: 2, orange: 1 }, { apple: 1, orange: 0 }, { apple
 ok(sf.map((f) => f.name + ':' + f.state).join() === 'apple:fresh,apple:spoiled,orange:check', 'one card per fruit with its state');
 ok(sweetFruits({ apple: 1 }, null, {}).length === 0 && sweetFruits({ apple: 1 }, {}, null).length === 0, 'no cards without a settled freshness reading');
 const sh = sweetHtml(sf, L);
-ok(sh.includes('80%') && sh.includes('20%') && sh.includes('40%') && sh.includes('not measured'), 'rule values and the estimate note are shown');
+ok(sh.includes('80%') && sh.includes('20%') && sh.includes('40%') && sh.includes('Not measured'), 'rule values and the estimate note are shown');
 ok(sweetHtml([], L) === '' && viewSweetHtml({ steady: { apple: 1 }, rot: {}, chk: {}, got: 0 }, L, 99999) === '', 'nothing when empty or the camera went quiet');
+
+// weight from size
+import { grams, midArea, weigh } from '../shelf.js';
+const bx = (s, name = 'apple', state = 'fresh') => ({ name, state, x1: 0, y1: 0, x2: s, y2: s });
+const ref = midArea([bx(100)]);
+ok(grams('apple', bx(100), ref) === 140 && grams('apple', bx(104), ref) > 140 && grams('apple', bx(96), ref) < 140, 'bigger box, heavier estimate');
+ok(grams('apple', bx(300), ref) === 160 && grams('orange', bx(10), ref) === 180 && grams('orange', null, 0) === 210, 'stays in range; average without a size');
+const wg = weigh([{ name: 'apple', state: 'fresh' }, { name: 'apple', state: 'spoiled' }], [bx(96, 'apple', 'spoiled'), bx(104)], { apple: ref });
+ok(wg[0].g > wg[1].g && sweetHtml(wg, L).includes('≈'), 'each card takes the weight of its own box');

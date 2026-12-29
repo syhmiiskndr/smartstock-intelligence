@@ -1,7 +1,7 @@
 /* Scene "watch" – Live Watch. The laptop with the webcam is the camera (video first, counts and alerts over it);
    a phone or any other screen is the viewer (shelf counts and status first, then the video).
    The camera, the detector and the link between screens are handled by the engine (startWatch, viewWatch, toggleDetect). */
-import { logHtml, countsHtml, tilesHtml, lastHtml, sweetHtml, sweetFruits, viewSweetHtml } from '../shelf';
+import { logHtml, countsHtml, tilesHtml, lastHtml, sweetHtml, viewSweetHtml } from '../shelf';
 
 export default function watchScene(api) {
   const { S, L, sh, esc, ic } = api;
@@ -50,7 +50,7 @@ export default function watchScene(api) {
     const ctl = on
       ? `<button class="btn ${D.on ? '' : 'primary '}big" data-lw-det="1" aria-pressed="${D.on}" ${D.loading ? 'disabled' : ''}>${D.loading ? btn('clock', L('Loading model…', 'Memuat model…')) : D.on ? btn('stop', L('Stop detecting', 'Henti pengesanan')) : btn('eye', L('Detect fruit', 'Kesan buah'))}</button><button class="btn big" data-lw-off="1">${btn('x', L('Stop camera', 'Henti kamera'))}</button>`
       : `<button class="btn primary big" data-lw-on="1">${btn('play', L('Start camera', 'Mula kamera'))}</button>`;
-    return `${title}<div class="lw lw-cam">${roles}<div class="lw-stage">${box}<div id="lw-sweet">${sweetHtml(sweetFruits(D.shelf.steady, D.rot.steady, D.chk.steady), L)}</div></div>
+    return `${title}<div class="lw lw-cam">${roles}<div class="lw-stage">${box}<div id="lw-sweet">${sweetHtml(D.cards, L)}</div></div>
       <div class="row lw-ctl">${ctl}</div>${devs}
       ${on ? `<details class="lw-act"><summary>${L('Activity', 'Aktiviti')}</summary><div id="lw-log">${logHtml(D, L)}</div></details>` : ''}
       ${err}
