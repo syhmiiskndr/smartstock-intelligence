@@ -120,7 +120,7 @@ export function draw(canvas, video, boxes) {
   for (const b of boxes) {
     const col = b.state === 'spoiled' ? '#FF6B5E' : b.state === 'check' ? '#FFB340' : FRUIT.has(b.name) ? '#C6F135' : '#FFFFFF';
     g.strokeStyle = col; g.strokeRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1);
-    const t = b.state ? `${b.name}, ${b.state === 'check' ? 'check' : b.state}` : `${b.name} ${Math.round(b.score * 100)}%`, tw = g.measureText(t).width + 8;
+    const t = (b.state ? `${b.name}, ${b.state === 'check' ? 'check' : b.state}` : `${b.name} ${Math.round(b.score * 100)}%`) + (b.g ? ` ≈${b.g} g` : ''), tw = g.measureText(t).width + 8;
     g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(b.x1, b.y1, tw, fs + 6);
     g.fillStyle = col; g.fillText(t, b.x1 + 4, b.y1 + 3);
   }

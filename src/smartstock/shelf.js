@@ -99,11 +99,11 @@ export const sweetness = (name, state) => (SWEET[name] && SWEET[name][state]) ||
 // fruits = [{ name: 'apple', state: 'fresh' }], one card per fruit in the picture
 export function sweetHtml(fruits, L) {
   const cards = fruits.filter((f) => sweetness(f.name, f.state)).map((f) => {
-    const p = sweetness(f.name, f.state), name = L(...ONE[f.name]);
+    const p = f.sweet ?? sweetness(f.name, f.state), name = L(...ONE[f.name]);
     return `<div class="lw-sw is-${f.state}"><strong>${name[0].toUpperCase()}${name.slice(1)}</strong><div class="lw-ring" style="--p:${p}" role="img" aria-label="${L('Estimated sweetness', 'Anggaran kemanisan')} ${p}%"><span><b>${p}%</b><i>${L('Sweet', 'Manis')}</i></span></div>
-      <em>${L(...STATE[f.state])}</em></div>`;
+      ${f.g ? `<span class="lw-g">≈${f.g} g</span>` : ''}<em>${L(...STATE[f.state])}</em></div>`;
   }).join('');
-  return cards ? `<div class="lw-side"><div class="lw-sweet">${cards}</div><p class="lw-sw-note">${L('Sweetness is estimated from freshness, not measured.', 'Kemanisan dianggar daripada kesegaran, bukan diukur.')}</p></div>` : '';
+  return cards ? `<div class="lw-side"><div class="lw-sweet">${cards}</div><p class="lw-sw-note">${L('Estimates: sweetness from freshness and colour, weight from size. Not measured.', 'Anggaran: kemanisan daripada kesegaran dan warna, berat daripada saiz. Bukan diukur.')}</p></div>` : '';
 }
 
 // one entry per fruit from the steady counts; empty until the freshness counts have settled (or if the freshness model did not load)
@@ -116,4 +116,39 @@ export function sweetFruits(steady, rot, chk) {
 }
 
 // phone screen: the same cards from what the camera last sent; hidden when the camera has gone quiet
-export const viewSweetHtml = (rs, L, now = Date.now()) => (rs && now - rs.got < 15000 ? sweetHtml(sweetFruits(rs.steady, rs.rot, rs.chk), L) : '');
+export const viewSweetHtml = (rs, L, now = Date.now()) => (rs && now - rs.got < 15000 ? sweetHtml(rs.cards || [], L) : '');
+
+// Weight from apparent size. SLOPE is the regression learned on ECUSTFD's weighed fruit (top view): weight ~ area ^ SLOPE, see ai/training/weight/fit_weight.py.
+// GRAMS = [lightest, average, heaviest] around the team's scale readings (4 apples = 550 g, one orange = 210 g).
+// shortcut: the first steady reading of a fruit counts as average size (no camera calibration), so start with a medium one; add a calibration step if this must be accurate.
+const GRAMS = { apple: [120, 137.5, 160], orange: [180, 210, 240] };
+const SLOPE = { apple: 1.08, orange: 0.69 };
+const area = (b) => (b.x2 - b.x1) * (b.y2 - b.y1);
+export const midArea = (boxes) => { const a = boxes.map(area).sort((x, y) => x - y); return a.length ? (a[(a.length - 1) >> 1] + a[a.length >> 1]) / 2 : 0; };
+export function grams(name, box, ref) {
+  const [lo, avg, hi] = GRAMS[name];
+  const g = box && ref ? avg * (area(box) / ref) ** SLOPE[name] : avg;
+  return Math.round(Math.min(hi, Math.max(lo, g)) / 5) * 5;
+}
+// A fresh fruit's sweetness moves inside this range with how vivid its colour is. A rule of thumb, not a sugar reading.
+const FRESH_RANGE = { apple: [74, 82], orange: [60, 70] };
+export function colourSweet(name, col) {
+  const [lo, hi] = FRESH_RANGE[name];
+  return Math.round(lo + (hi - lo) * Math.min(1, Math.max(0, (col - 0.35) / 0.5)));
+}
+// gives each card the weight and sweetness of a box with the same fruit and state, left to right so two apples do not swap;
+// a change of 2 points or less against the previous card is camera noise and is ignored.
+export function weigh(fruits, boxes, refs, prev = []) {
+  const left = [...boxes].sort((a, b) => a.x1 - b.x1);
+  return fruits.map((f, n) => {
+    let i = left.findIndex((b) => b.name === f.name && b.state === f.state);
+    if (i < 0) i = left.findIndex((b) => b.name === f.name);
+    const box = i < 0 ? null : left.splice(i, 1)[0];
+    const card = { ...f, g: grams(f.name, box, refs[f.name]) };
+    if (f.state === 'fresh' && box && box.col != null) {
+      const p = prev[n], v = colourSweet(f.name, box.col);
+      card.sweet = p && p.name === f.name && p.sweet != null && Math.abs(p.sweet - v) <= 2 ? p.sweet : v;
+    }
+    return card;
+  });
+}

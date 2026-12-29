@@ -1103,10 +1103,12 @@
 #ss-root .lw-sw strong{font-size:19px;font-weight:700}
 #ss-root .lw-sw em{font-style:normal;font-size:14px;font-weight:600;padding:3px 12px;border-radius:999px;background:var(--bg);color:var(--c)}
 #ss-root .lw-sw-note{margin:8px 2px 14px;font-size:13px;color:var(--ink-2)}
-@media(min-width:1000px){#ss-root .lw-cam:has(.lw-side){max-width:none}
-  #ss-root .lw-stage:has(.lw-side){display:grid;grid-template-columns:minmax(0,1fr) 250px;gap:14px;align-items:start}
-  #ss-root .lw-cam .lw-sweet{margin:0;grid-template-columns:1fr 1fr}}
+@media(min-width:1000px){#ss-root .lw.lw-cam:has(.lw-side){max-width:none}
+  #ss-root .lw-stage:has(.lw-side){display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:14px;align-items:start}
+  #ss-root .lw-cam .lw-sweet{margin:0;grid-template-columns:repeat(3,1fr)}}
 @media(max-width:560px){#ss-root .lw-sweet{grid-template-columns:repeat(auto-fill,minmax(92px,1fr));margin-top:10px}
   #ss-root .lw-sw{gap:5px;padding:8px 4px;border-radius:16px}#ss-root .lw-sw strong{font-size:15px}
   #ss-root .lw-ring{width:68px;height:68px}#ss-root .lw-ring span{inset:6px}#ss-root .lw-ring b{font-size:17px}#ss-root .lw-ring i{font-size:12px}
   #ss-root .lw-sw em{font-size:12px;padding:2px 9px}#ss-root .lw-sw-note{font-size:12px}}
+#ss-root .lw-g{font-size:20px;font-weight:700}
+@media(max-width:560px){#ss-root .lw-g{font-size:16px}}

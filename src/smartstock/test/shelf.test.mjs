@@ -86,5 +86,27 @@ const sf = sweetFruits({ apple: 2, orange: 1 }, { apple: 1, orange: 0 }, { apple
 ok(sf.map((f) => f.name + ':' + f.state).join() === 'apple:fresh,apple:spoiled,orange:check', 'one card per fruit with its state');
 ok(sweetFruits({ apple: 1 }, null, {}).length === 0 && sweetFruits({ apple: 1 }, {}, null).length === 0, 'no cards without a settled freshness reading');
 const sh = sweetHtml(sf, L);
-ok(sh.includes('80%') && sh.includes('20%') && sh.includes('40%') && sh.includes('not measured'), 'rule values and the estimate note are shown');
+ok(sh.includes('80%') && sh.includes('20%') && sh.includes('40%') && sh.includes('Not measured'), 'rule values and the estimate note are shown');
 ok(sweetHtml([], L) === '' && viewSweetHtml({ steady: { apple: 1 }, rot: {}, chk: {}, got: 0 }, L, 99999) === '', 'nothing when empty or the camera went quiet');
+
+// weight from size
+import { grams, midArea, weigh } from '../shelf.js';
+const bx = (s, name = 'apple', state = 'fresh') => ({ name, state, x1: 0, y1: 0, x2: s, y2: s });
+const ref = midArea([bx(100)]);
+ok(grams('apple', bx(100), ref) === 140 && grams('apple', bx(104), ref) > 140 && grams('apple', bx(96), ref) < 140, 'bigger box, heavier estimate');
+ok(grams('apple', bx(300), ref) === 160 && grams('orange', bx(10), ref) === 180 && grams('orange', null, 0) === 210, 'stays in range; average without a size');
+const wg = weigh([{ name: 'apple', state: 'fresh' }, { name: 'apple', state: 'spoiled' }], [bx(96, 'apple', 'spoiled'), bx(104)], { apple: ref });
+ok(wg[0].g > wg[1].g && sweetHtml(wg, L).includes('≈'), 'each card takes the weight of its own box');
+
+// sweetness from colour
+import { colourSweet } from '../shelf.js';
+import { vivid } from '../watchFresh.js';
+ok(colourSweet('apple', 0) === 74 && colourSweet('apple', 1) === 82 && colourSweet('orange', 0.6) === 65, 'colour moves sweetness inside the fresh range');
+const solid = (r, g, b) => Uint8ClampedArray.from({ length: 4 * 64 * 64 }, (_, i) => [r, g, b, 255][i % 4]);
+ok(Math.abs(vivid(solid(200, 40, 40), 64) - 0.8) < 1e-9 && vivid(solid(90, 90, 90), 64) === 0, 'vivid is saturation of the centre');
+const two = [{ name: 'apple', state: 'fresh' }, { name: 'apple', state: 'fresh' }];
+const at = (x1, col) => ({ name: 'apple', state: 'fresh', x1, y1: 0, x2: x1 + 100, y2: 100, col });
+const c1 = weigh(two, [at(200, 0.8), at(0, 0.5)], {});
+ok(c1[0].sweet === 76 && c1[1].sweet === 81 && sweetHtml(c1, L).includes('76%') && sweetHtml(c1, L).includes('81%'), 'two apples differ, left to right');
+const c2 = weigh(two, [at(0, 0.52), at(200, 0.6)], {}, c1);
+ok(c2[0].sweet === 76 && c2[1].sweet === 78, 'small flicker is ignored, a real change is not');
