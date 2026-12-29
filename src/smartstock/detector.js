@@ -117,11 +117,13 @@ export function draw(canvas, video, boxes) {
   const g = canvas.getContext('2d'), lw = Math.max(2, vw / 320), fs = Math.max(12, Math.round(vw / 40));
   g.clearRect(0, 0, vw, vh);
   g.lineWidth = lw; g.font = `600 ${fs}px system-ui, sans-serif`; g.textBaseline = 'top';
-  for (const b of boxes) {
+  // labels alternate top and bottom from left to right, so neighbours do not overlap
+  for (const [i, b] of [...boxes].sort((a, c) => a.x1 - c.x1).entries()) {
     const col = b.state === 'spoiled' ? '#FF6B5E' : b.state === 'check' ? '#FFB340' : FRUIT.has(b.name) ? '#C6F135' : '#FFFFFF';
     g.strokeStyle = col; g.strokeRect(b.x1, b.y1, b.x2 - b.x1, b.y2 - b.y1);
     const t = (b.state ? `${b.name}, ${b.state === 'check' ? 'check' : b.state}` : `${b.name} ${Math.round(b.score * 100)}%`) + (b.g ? ` ≈${b.g} g` : ''), tw = g.measureText(t).width + 8;
-    g.fillStyle = 'rgba(0,0,0,.65)'; g.fillRect(b.x1, b.y1, tw, fs + 6);
-    g.fillStyle = col; g.fillText(t, b.x1 + 4, b.y1 + 3);
+    g.fillStyle = 'rgba(0,0,0,.65)'; const ty = i % 2 ? b.y2 - fs - 6 : b.y1;
+    g.fillRect(b.x1, ty, tw, fs + 6);
+    g.fillStyle = col; g.fillText(t, b.x1 + 4, ty + 3);
   }
 }
