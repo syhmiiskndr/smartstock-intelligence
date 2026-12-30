@@ -111,3 +111,11 @@ const c1 = weigh(two, [at(200, 0.9), at(0, 0.3)], {});
 ok(c1[0].sweet === 76 && c1[1].sweet === 81 && sweetHtml(c1, L).includes('76%') && sweetHtml(c1, L).includes('81%'), 'two apples differ, left to right');
 const c2 = weigh(two, [at(0, 0.36), at(200, 0.5)], {}, c1);
 ok(c2[0].sweet === 76 && c2[1].sweet === 78, 'small flicker is ignored, a real change is not');
+
+// deduct what the card showed
+import { takenGrams, centres, makePending as pending } from '../shelf.js';
+const bb = (x, g, name = 'orange') => ({ name, x1: x, y1: 0, x2: x + 50, y2: 50, g });
+const was3 = centres([bb(0, 235), bb(100, 200), bb(200, 135, 'apple')], 'orange');
+ok(takenGrams(was3, centres([bb(102, 205)], 'orange')) === 235 && takenGrams(was3, []) === 435, 'the fruit that left gives its own weight');
+const pg = pending(15000); pg.take('orange', 2, 0, 435); pg.back('orange', 1);
+ok(pg.list()[0].n === 1 && pg.list()[0].g === 218, 'a put-back returns its share of the weight');

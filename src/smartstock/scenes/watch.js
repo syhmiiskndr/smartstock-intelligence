@@ -54,7 +54,7 @@ export default function watchScene(api) {
       <div class="row lw-ctl">${ctl}</div>${devs}
       ${on ? `<details class="lw-act"><summary>${L('Activity', 'Aktiviti')}</summary><div id="lw-log">${logHtml(D, L)}</div></details>` : ''}
       ${err}
-      <p class="demo-note">${L('Counts apples and oranges only, over the whole camera picture. Alerts show here and on the viewer while detection is running; no push notification yet.', 'Hanya epal dan oren dikira, pada seluruh gambar kamera. Amaran dipaparkan di sini dan pada penonton semasa pengesanan berjalan; belum ada push notification.')}</p></div>`;
+      <p class="demo-note">${L('Counts apples and oranges only, over the whole camera picture. Alerts show here and on the viewer while detection is running; the owner and admin also get a phone notification when fruit is taken.', 'Hanya epal dan oren dikira, pada seluruh gambar kamera. Amaran dipaparkan di sini dan pada penonton semasa pengesanan berjalan; pemilik dan admin juga dapat notifikasi telefon bila buah diambil.')}</p></div>`;
   }
 
   return { watch };

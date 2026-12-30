@@ -32,9 +32,9 @@ export function makeShelf({ names = [...SHELF], hold = 3 } = {}) {
 export function makePending(hold = 15000) {
   const q = [];
   return {
-    take(name, n, now) { if (n > 0) q.push({ name, n, due: now + hold }); },
+    take(name, n, now, g = 0) { if (n > 0) q.push({ name, n, g, due: now + hold }); },
     back(name, n) {
-      for (const t of q) { if (t.name !== name || n <= 0) continue; const m = Math.min(t.n, n); t.n -= m; n -= m; }
+      for (const t of q) { if (t.name !== name || n <= 0) continue; const m = Math.min(t.n, n); if (t.g && t.n) t.g = Math.round(t.g * (t.n - m) / t.n); t.n -= m; n -= m; }
       for (let i = q.length - 1; i >= 0; i--) if (q[i].n <= 0) q.splice(i, 1);
     },
     due(now) { const out = []; for (let i = 0; i < q.length;) { if (q[i].due <= now) out.push(...q.splice(i, 1)); else i++; } return out; },
@@ -152,3 +152,16 @@ export function weigh(fruits, boxes, refs, prev = []) {
     return card;
   });
 }
+
+// grams that left the shelf: each fruit still there claims the nearest one from the last clear picture; the rest were taken.
+export function takenGrams(before, after) {
+  const left = [...before];
+  for (const a of after) {
+    if (!left.length) break;
+    let k = 0;
+    for (let i = 1; i < left.length; i++) if (Math.hypot(left[i].x - a.x, left[i].y - a.y) < Math.hypot(left[k].x - a.x, left[k].y - a.y)) k = i;
+    left.splice(k, 1);
+  }
+  return left.reduce((s, b) => s + (b.g || 0), 0);
+}
+export const centres = (boxes, name) => boxes.filter((b) => b.name === name).map((b) => ({ x: (b.x1 + b.x2) / 2, y: (b.y1 + b.y2) / 2, g: b.g }));
