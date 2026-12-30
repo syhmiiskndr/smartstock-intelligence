@@ -23,7 +23,7 @@ import { openCamera, listCameras, keepAwake, cameraError } from './liveWatch';
 import { cameraSide, viewerSide } from './watchLink';
 import { createDetector, startLoop, countBy, FRUIT } from './detector';
 import { dayKey, fromKey, loadFrom, range } from './auditRange';
-import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, sweetHtml, sweetFruits, viewSweetHtml, weigh, midArea, grams, SHELF } from './shelf';
+import { makeShelf, makePending, pendHtml, logHtml, countsHtml, bannerHtml, alertNow, tilesHtml, lastHtml, sweetHtml, sweetFruits, viewSweetHtml, weigh, midArea, grams, takenGrams, centres, SHELF } from './shelf';
 import { createJudge } from './watchFresh.js';
 const store = (globalThis.__smartstockVoice ||= {}); // keeps data and state while you move between pages
 
@@ -97,7 +97,7 @@ export function mountVoiceApp(host, opts = {}) {
   const S={
    role:'staff',scene:'home',filter:'all',lang:'en',draft:null,pulse:null,micBlocked:false,speakNext:false,voiceOut:(()=>{let v=null;try{v=localStorage.getItem('ss-voice-out')}catch(e){}return v?v==='on':!IOS})(),
    use:{},series:[],requests:[],waste:[],tasks:[],moves:[],
-   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),rot:makeShelf(),chk:makeShelf(),ref:{},cards:[],log:[],pend:makePending(),pt:null},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
+   audit:[],fresh:{res:null,scanning:false,n:0},watch:{stream:null,devs:[],id:'',err:'',wake:null,remote:null,link:null,det:{on:false,loading:false,err:'',stop:null,d:null,model:/[?&]model=general\b/.test(location.search)?'coco':'fruit',shelf:makeShelf(),rot:makeShelf(),chk:makeShelf(),ref:{},seen:{},cards:[],log:[],pend:makePending(),pt:null},rs:null,tick:null,sent:{j:'',t:0},role:typeof matchMedia!=='undefined'&&matchMedia('(pointer:coarse)').matches?'view':'cam'},rid:1
   };
   S.notes=[];S.range=7;S.orders=[];S.user=null;S.drawer=null;S.live=false;S.me=null;S.team=null;S.vendors=null;S.expired=null;
   S.rules={lowAlert:true,expAlert:true,anomaly:true,confirm:true,limit:15,adminFinance:false,autonomy:'draft',autoLimit:100,autoCap:500,expDays:3};
@@ -1202,18 +1202,20 @@ export function mountVoiceApp(host, opts = {}) {
   function stopWatch(){const W=S.watch;stopDetect();if(W.stream){W.stream.getTracks().forEach(t=>t.stop());W.stream=null}if(W.wake){W.wake.release().catch(()=>{});W.wake=null}if(W.link){W.link.close();W.link=null}clearInterval(W.tick);W.tick=null;W.rs=null;W.remote=null}
   function attachWatch(){const W=S.watch,v=stage.querySelector('#lw-cam'),s=W.stream||W.remote;if(v&&s&&v.srcObject!==s){v.srcObject=s;v.play().catch(()=>{})}}
   /* object detection on the camera picture (laptop only); the model is COCO by default, or our fruit model when picked */
-  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset();D.rot.reset();D.chk.reset();D.ref={};D.cards=[];D.pend.clear();clearInterval(D.pt);D.pt=null}
+  function stopDetect(){const D=S.watch.det;if(D.stop)D.stop();D.stop=null;D.on=false;D.shelf.reset();D.rot.reset();D.chk.reset();D.ref={};D.seen={};D.cards=[];D.pend.clear();clearInterval(D.pt);D.pt=null}
   /* auto-deduct: a take waits 15 s (a put-back cancels it), then the weight of the pieces leaves the stock; kg items use the piece weight set in products.unit_grams */
   const fruitProduct=name=>P.find(p=>new RegExp(name==='apple'?'\\b(apple|epal)\\b':'\\b(orange|oren)\\b','i').test(p.en+' '+p.name));
   const pieceQty=(p,n)=>p.unit==='kg'?r2((p.unitGrams||0)*n/1000):p.unit==='g'?(p.unitGrams||0)*n:n;
   function paintPend(){
    const el=stage.querySelector('#lw-pend');if(!el)return;
-   el.innerHTML=pendHtml(S.watch.det.pend.list().map(t=>{const p=fruitProduct(t.name);return {...t,note:p&&pieceQty(p,t.n)>0?'-'+fqx(pieceQty(p,t.n))+' '+U(p.unit):L('set piece weight','tetapkan berat sebiji')}}),Date.now(),L);
+   el.innerHTML=pendHtml(S.watch.det.pend.list().map(t=>{const p=fruitProduct(t.name);return {...t,note:p&&takeQty(p,t)>0?'-'+fqx(takeQty(p,t))+' '+U(p.unit):L('set piece weight','tetapkan berat sebiji')}}),Date.now(),L);
   }
+  // what a waiting take removes from stock: the weight shown on the cards, or pieces x unit weight when no weight was seen
+  const takeQty=(p,t)=>t.g&&p.unit==='kg'?r2(t.g/1000):t.g&&p.unit==='g'?t.g:pieceQty(p,t.n);
   function pendTick(){
    const D=S.watch.det;
    for(const t of D.pend.due(Date.now())){
-    const p=fruitProduct(t.name),q=p?pieceQty(p,t.n):0;
+    const p=fruitProduct(t.name),q=p?takeQty(p,t):0;
     if(!p||!(q>0))notify('warn',L('Not deducted','Tidak ditolak'),L(`Set the weight of one ${t.name} to deduct stock automatically.`,`Tetapkan berat sebiji ${t.name} untuk tolak stok secara automatik.`));
     else if(q>p.qty)notify('bad',L('Not deducted','Tidak ditolak'),L(`${pn(p)}: only ${fq(p.qty)} ${U(p.unit)} in stock.`,`${pn(p)}: hanya ${fq(p.qty)} ${U(p.unit)} dalam stok.`));
     else{p.qty=r2(p.qty-q);S.use[p.id]+=q;addMove(p,'usage',q);dbw(()=>DB.usage(p,q,true));S.pulse=p.id;
@@ -1224,8 +1226,8 @@ export function mountVoiceApp(host, opts = {}) {
   function autoWatch(evs){
    const D=S.watch.det,now=Date.now();
    for(const e of evs){
-    if(e.type==='took'&&fruitProduct(e.name))D.pend.take(e.name,e.n,now);
-    else if(e.type==='out'){for(const [name,n] of Object.entries(e.gone||{}))if(fruitProduct(name))D.pend.take(name,n,now)}
+    if(e.type==='took'&&fruitProduct(e.name))D.pend.take(e.name,e.n,now,e.g);
+    else if(e.type==='out'){for(const [name,n] of Object.entries(e.gone||{}))if(fruitProduct(name))D.pend.take(name,n,now,takenGrams(D.seen[name]||[],[]))}
     else if(e.type==='added')D.pend.back(e.name,e.n);
    }
    if(D.pend.list().length&&!D.pt)D.pt=setInterval(pendTick,1000);
@@ -1241,11 +1243,14 @@ export function mountVoiceApp(host, opts = {}) {
    const was=D.rot.steady||{};D.rot.feed(countBy(t.boxes.filter(b=>b.state==='spoiled')));
    const rot=Object.entries(D.rot.steady||{}).filter(([n,v])=>v>(was[n]||0)).map(([name,v])=>({type:'spoiled',name,n:v}));
    D.chk.feed(countBy(t.boxes.filter(b=>b.state==='check')));
+   for(const e of evs)if(e.type==='took')e.g=takenGrams(D.seen[e.name]||[],centres(t.boxes,e.name));
    for(const [name,n] of Object.entries(D.shelf.steady||{})){const b=t.boxes.filter(x=>x.name===name);if(!D.ref[name]&&n&&b.length===n)D.ref[name]=midArea(b)}
+   autoWatch(evs);
+   for(const [name,n] of Object.entries(D.shelf.steady||{}))if(centres(t.boxes,name).length===n)D.seen[name]=centres(t.boxes,name);
    D.cards=D.judge?weigh(sweetFruits(D.shelf.steady,D.rot.steady,D.chk.steady),t.boxes,D.ref,D.cards):[];
    const sw=stage.querySelector('#lw-sweet');
    if(sw){const h=sweetHtml(D.cards,L);if(h!==D.swh||!sw.firstChild)sw.innerHTML=D.swh=h}
-   for(const e of [...evs,...rot])D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);autoWatch(evs);
+   for(const e of [...evs,...rot])D.log.unshift({...e,at:Date.now()});D.log.length=Math.min(D.log.length,8);
    const lg=stage.querySelector('#lw-log'),ct=stage.querySelector('#lw-counts'),bn=stage.querySelector('#lw-banner');
    if(lg)lg.innerHTML=logHtml(D,L);
    if(ct)ct.innerHTML=countsHtml(D.shelf.steady,L,D.rot.steady);
@@ -1577,8 +1582,8 @@ export function mountVoiceApp(host, opts = {}) {
 
   /* login, account, chrome */
 
-  function enter(role){
-   S.role=role;S.scene='home';if(opts.onNavigate)opts.onNavigate('home');S.filter='all';S.draft=null;S.user=role;$('#login').hidden=true;
+  function enter(role,want){
+   S.role=role;S.scene=want&&want!=='login'&&allowed(want)?want:'home';if(opts.onNavigate)opts.onNavigate(S.scene,true);if(S.scene==='audit'&&S.live)loadAudit(true);S.filter='all';S.draft=null;S.user=role;$('#login').hidden=true;
    render(true);startHints();applyChrome();clearLive();
   }
   track(document,'click',e=>{
@@ -1791,7 +1796,7 @@ export function mountVoiceApp(host, opts = {}) {
    (tab==='create'?DB.createCompany(v('su-company'),v('su-reg'),nm):DB.joinCompany(v('su-code'),nm)).then(finishLogin).catch(x=>fail(String(x&&x.message||x)));
   });
 
-  const _enter=enter;enter=role=>{const l=$('#login');l.classList.add('leave');setTimeout(()=>{l.classList.remove('leave');_enter(role)},600)};
+  const _enter=enter;enter=(role,want)=>{const l=$('#login');l.classList.add('leave');setTimeout(()=>{l.classList.remove('leave');_enter(role,want)},600)};
 
 
 
@@ -1917,7 +1922,7 @@ export function mountVoiceApp(host, opts = {}) {
    if(/[?&]new=1/.test(location.search)&&!S.user){S.authMode='register';renderLogin()}
    DB.providers().then(p=>{S.googleOn=!!p.google;if(!S.user)renderLogin()}).catch(()=>{});
   }
-  if(DB.dataReady&&!S.user)DB.currentUser().then(u=>u&&!S.user?DB.loadAll().then(d=>{if(S.user)return;applyData(d);enter(d.me.role)}):0).catch(e=>{if(e&&e.code==='NO_COMPANY'&&!S.user){S.authMode='setup';S.setupTab='create';renderLogin()}});
+  if(DB.dataReady&&!S.user)DB.currentUser().then(u=>u&&!S.user?DB.loadAll().then(d=>{if(S.user)return;applyData(d);enter(d.me.role,opts.scene)}):0).catch(e=>{if(e&&e.code==='NO_COMPANY'&&!S.user){S.authMode='setup';S.setupTab='create';renderLogin()}});
 
   render(true);startHints();syncSegs();
   if(document.fonts&&document.fonts.ready)document.fonts.ready.then(syncSegs);
